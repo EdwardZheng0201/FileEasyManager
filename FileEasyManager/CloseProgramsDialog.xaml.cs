@@ -2,6 +2,7 @@
 
 namespace FileEasyManager;
 
+/// <summary>Displays example tasks for a folder and collects confirmation or cancellation.</summary>
 public partial class CloseProgramsDialog : Window
 {
     // -------------------- Example tasks --------------------

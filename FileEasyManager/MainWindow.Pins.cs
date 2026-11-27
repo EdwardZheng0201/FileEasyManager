@@ -10,6 +10,7 @@ public partial class MainWindow
     public ObservableCollection<PreviewItem> PinnedLocations { get; } = [];
 
     // -------------------- Add pins --------------------
+    /// <summary>Adds folders to the shared pinned list without duplicates; pins last for the current session.</summary>
     private void PinFolders(IEnumerable<PreviewItem> folders)
     {
         int added = 0;

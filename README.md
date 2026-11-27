@@ -13,3 +13,20 @@ A Windows file manager UI prototype built with C#, .NET 10 and WPF.
 - Pin folders: [ObservableCollection binding example](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/data/how-to-create-and-bind-to-an-observablecollection).
 - Search date controls: [WPF DatePicker](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/controls/datepicker).
 
+## Current status
+
+The application uses example data. Navigation, sorting, views, pins and cascading Quick Move panels demonstrate the interface. Search controls, file operations, command execution and task termination are previews.
+
+## Run
+
+On Windows, install the .NET 10 SDK and run the following from the repository root:
+
+    dotnet run --project FileEasyManager/FileEasyManager.csproj
+
+Alternatively, open FileEasyManager.slnx in Visual Studio with the .NET desktop development workload installed.
+
+## Documentation
+
+Open docs/doxygen/html/index.html locally to browse the generated code documentation. With Doxygen installed, regenerate it from the repository root:
+
+    doxygen Doxyfile

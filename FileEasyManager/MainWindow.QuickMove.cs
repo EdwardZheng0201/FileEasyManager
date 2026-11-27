@@ -25,6 +25,7 @@ public partial class MainWindow
     // https://github.com/punker76/gong-wpf-dragdrop
     // https://github.com/punker76/gong-wpf-dragdrop/wiki/Usage
     private QuickMoveSource? quickMoveSource;
+    /// <summary>Provides the Gong drag handler used by the file lists and drag preview.</summary>
     public DefaultDragHandler QuickMoveDragHandler => quickMoveSource ??= new QuickMoveSource(this);
     private sealed class QuickMoveSource(MainWindow window) : DefaultDragHandler
     {

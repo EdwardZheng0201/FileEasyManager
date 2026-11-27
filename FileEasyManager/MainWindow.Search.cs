@@ -9,6 +9,7 @@ public partial class MainWindow
     // -------------------- Search controls --------------------
     // https://learn.microsoft.com/en-us/dotnet/desktop/wpf/controls/datepicker
     private void SearchOptions_Click(object sender, RoutedEventArgs e) => SearchFilters.IsOpen = !SearchFilters.IsOpen;
+    /// <summary>Closes the filter popup and reports that real file searching is not yet implemented.</summary>
     private void SearchPreview_Click(object sender, RoutedEventArgs e)
     {
         SearchFilters.IsOpen = false;

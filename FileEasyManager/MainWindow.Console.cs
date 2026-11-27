@@ -25,6 +25,7 @@ public partial class MainWindow
     }
 
     // -------------------- Command Preview --------------------
+    /// <summary>Displays the entered command with a shell prompt and fixed response; no command is executed.</summary>
     private void ShowConsolePreview()
     {
         string command = AddressBox.Text.Trim();
@@ -68,6 +69,7 @@ public partial class MainWindow
         ExitConsole();
     }
 
+    /// <summary>Closes the console panel and restores the current location in the address bar.</summary>
     private void ExitConsole()
     {
         ConsolePopup.IsOpen = false;

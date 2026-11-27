@@ -6,6 +6,7 @@ using System.Windows.Input;
 
 namespace FileEasyManager;
 
+/// <summary>File manager interface using example data for navigation and interaction previews.</summary>
 public partial class MainWindow : Window
 {
     // -------------------- Navigation State --------------------
@@ -45,6 +46,7 @@ public partial class MainWindow : Window
         PinnedLocations.Add(samples.First(x => x.Name == "ExampleFolder5"));
         ShowPage();
     }
+    /// <summary>Changes the displayed location and records the previous location in navigation history.</summary>
     private void Navigate(string path)
     {
         if (path == currentPath) return;
@@ -53,6 +55,7 @@ public partial class MainWindow : Window
         currentPath = path;
         ShowPage();
     }
+    /// <summary>Updates the Home page or folder view using the current example location.</summary>
     private void ShowPage()
     {
         bool home = currentPath == "Home";
@@ -164,6 +167,7 @@ public partial class MainWindow : Window
         sortDirection = property == sortProperty && sortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
         sortProperty = property; ApplySort();
     }
+    /// <summary>Sorts folders before files, then applies the selected property and direction.</summary>
     private void ApplySort()
     {
         var view = CollectionViewSource.GetDefaultView(FileList.ItemsSource);
@@ -208,6 +212,7 @@ public partial class MainWindow : Window
 }
 
 // -------------------- Simple Display Model --------------------
+/// <summary>Stores the name, parent location and display properties of an example file or folder.</summary>
 public record PreviewItem(string Name, string Parent, bool Folder, long Bytes = 0, DateTime? ModifiedAt = null)
 {
     public string Path => Parent == "This PC" ? Name + "\\" : Parent.TrimEnd('\\') + "\\" + Name;
