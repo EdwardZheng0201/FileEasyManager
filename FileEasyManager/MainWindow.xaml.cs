@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,7 +24,6 @@ public partial class MainWindow : Window
     // -------------------- Example data --------------------
     private readonly List<PreviewItem> samples =
     [
-        new("C:", "This PC", true), new("D:", "This PC", true),
         new("Desktop", "C:\\", true), new("Downloads", "C:\\", true),
         new("Documents", "C:\\", true), new("Pictures", "C:\\", true),
         new("Music", "C:\\", true), new("Videos", "C:\\", true),
@@ -43,6 +43,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        HomeDrives.ItemsSource = availableDrives;
+        SidebarDrives.ItemsSource = availableDrives;
+        Loaded += MainWindow_Loaded;
         detailsView = FileList.View as GridView;
         RecentFolders.ItemsSource = samples.Where(x => x.Folder && x.Parent != "This PC").Skip(6).Take(5).ToList();
         RecentFiles.ItemsSource = samples.Where(x => !x.Folder).Take(5).ToList();
@@ -84,6 +87,17 @@ public partial class MainWindow : Window
                         item.FullPath))
                     .ToList());
             }
+            else if (destination.Path == "This PC")
+            {
+                await RefreshDrivesAsync(showErrorDialog: true);
+                items = availableDrives
+                    .Select(drive => new PreviewItem(
+                        drive.DisplayName,
+                        "This PC",
+                        true,
+                        FullPath: drive.RootPath))
+                    .ToList();
+            }
             else
             {
                 items = samples.Where(item => item.Parent == destination.Path).ToList();
@@ -94,7 +108,9 @@ public partial class MainWindow : Window
             if (request != browseRequest) return;
 
             AddressBox.Text = currentPath;
-            Feedback.Text = $"Cannot open {destination.Path}: {ex.Message}";
+            string message = $"Cannot open {destination.Path}.{Environment.NewLine}{Environment.NewLine}{ex.Message}";
+            Feedback.Text = message;
+            MessageBox.Show(this, message, "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -120,11 +136,88 @@ public partial class MainWindow : Window
         BackButton.IsEnabled = back.Count > 0;
         ForwardButton.IsEnabled = forward.Count > 0;
         UpButton.IsEnabled = currentPath is not "Home" and not "This PC";
-        DataStatus.Text = currentLocation.IsLocal ? "Local files" : "Example data";
+        DataStatus.Text = currentLocation.IsLocal || currentPath == "This PC" ? "Local files" : "Example data";
         ApplySort();
         UpdateSelection();
     }
 
+    private readonly ObservableCollection<DriveDisplayItem> availableDrives = [];
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        await RefreshDrivesAsync();
+    }
+
+    private async Task RefreshDrivesAsync(bool showErrorDialog = false)
+    {
+        try
+        {
+            var drives = await Task.Run(ReadAvailableDrives);
+            availableDrives.Clear();
+
+            foreach (var drive in drives)
+                availableDrives.Add(drive);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            string message = "Cannot list drives: " + ex.Message;
+            Feedback.Text = message;
+
+            if (showErrorDialog)
+                MessageBox.Show(this, message, "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static List<DriveDisplayItem> ReadAvailableDrives()
+    {
+        var drives = new List<DriveDisplayItem>();
+
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (!drive.IsReady)
+                    continue;
+
+                long totalBytes = drive.TotalSize;
+                long freeBytes = drive.TotalFreeSpace;
+                long usedBytes = Math.Max(0, totalBytes - freeBytes);
+                int usedPercent = totalBytes == 0
+                    ? 0
+                    : (int)Math.Clamp(usedBytes * 100d / totalBytes, 0, 100);
+
+                string volumeLabel = drive.VolumeLabel;
+                string displayName = string.IsNullOrWhiteSpace(volumeLabel)
+                    ? $"Local Disk ({drive.Name.TrimEnd('\\')})"
+                    : $"{volumeLabel} ({drive.Name.TrimEnd('\\')})";
+
+                drives.Add(new DriveDisplayItem(
+                    drive.Name,
+                    displayName,
+                    usedPercent,
+                    $"{FormatDriveSize(usedBytes)} used / {FormatDriveSize(totalBytes)} total"));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+        }
+
+        return drives;
+    }
+
+    private static string FormatDriveSize(long bytes)
+    {
+        const double gigabyte = 1024d * 1024 * 1024;
+
+        return $"{bytes / gigabyte:0.##} GB";
+    }
+
+    private async void Drive_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string path })
+            await NavigateAsync(new BrowseLocation(path, IsLocal: true));
+    }
     // -------------------- Navigation Buttons and Address Bar --------------------
 
     private async void Location_Click(object sender, RoutedEventArgs e)
@@ -182,7 +275,17 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await LoadLocationAsync(currentLocation);
+    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (currentPath == "Home")
+        {
+            await RefreshDrivesAsync(showErrorDialog: true);
+            Feedback.Text = "Ready.";
+            return;
+        }
+
+        await LoadLocationAsync(currentLocation);
+    }
 
     private async void Address_KeyDown(object sender, KeyEventArgs e)
     {
@@ -290,6 +393,7 @@ public partial class MainWindow : Window
         if (((ContextMenu)sender).PlacementTarget is not Button button) return;
         if (e.OriginalSource is MenuItem { Tag: "Pin" }) PinFolders(samples.Where(x => x.Path == (string)button.Tag));
         else if (e.OriginalSource is MenuItem { Tag: "ClosePrograms" }) ShowCloseProgramsPreview(samples.FirstOrDefault(x => x.Path == (string)button.Tag));
+        else if (button.DataContext is DriveDisplayItem drive) await NavigateAsync(new BrowseLocation(drive.RootPath, IsLocal: true));
         else await NavigateAsync(new BrowseLocation((string)button.Tag));
     }
     private async void Files_KeyDown(object sender, KeyEventArgs e)

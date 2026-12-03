@@ -424,18 +424,21 @@
 <TextBlock Text="This PC"/>
 </StackPanel>
 </Button>
-<Button Tag="C:\" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" >
-<StackPanel Orientation="Horizontal">
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEDA2;" Margin="0,0,8,0"/>
-<TextBlock Text="OS (C:)"/>
-</StackPanel>
-</Button>
-<Button Tag="D:\" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" >
-<StackPanel Orientation="Horizontal">
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEDA2;" Margin="0,0,8,0"/>
-<TextBlock Text="Data (D:)"/>
-</StackPanel>
-</Button>
+<ItemsControl x:Name="SidebarDrives">
+ <ItemsControl.ItemTemplate>
+  <DataTemplate>
+   <Button Tag="{Binding RootPath}" Click="Drive_Click" AllowDrop="True"
+           DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop"
+           ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left"
+           Padding="6" Margin="0,0,4,4">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEDA2;" Margin="0,0,8,0"/>
+     <TextBlock Text="{Binding DisplayName}"/>
+    </StackPanel>
+   </Button>
+  </DataTemplate>
+ </ItemsControl.ItemTemplate>
+</ItemsControl>
 </StackPanel></ScrollViewer>
    <!-- ============================== Right - Home Page and Folder View ============================== -->
    <Grid Grid.Column="1">
@@ -489,28 +492,28 @@
 </ItemsControl><!-- ================= Devices and Drives ================= -->
 <TextBlock Text="Devices and drives"/>
 <Separator/>
-<UniformGrid Columns="2" Margin="0,8,0,24">
-<StackPanel Margin="0,0,24,0">
-<Button Tag="C:\" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" >
-<StackPanel Orientation="Horizontal">
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEDA2;" Margin="0,0,8,0"/>
-<TextBlock Text="OS (C:)"/>
-</StackPanel>
-</Button>
-<ProgressBar Value="40" Height="14" Margin="4,8,4,4"/>
-<TextBlock Text="Example: 400 GB used / 1000 GB total"/>
-</StackPanel>
-<StackPanel Margin="0,0,24,0">
-<Button Tag="D:\" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" >
-<StackPanel Orientation="Horizontal">
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEDA2;" Margin="0,0,8,0"/>
-<TextBlock Text="Data (D:)"/>
-</StackPanel>
-</Button>
-<ProgressBar Value="40" Height="14" Margin="4,8,4,4"/>
-<TextBlock Text="Example: 300 GB used / 750 GB total"/>
-</StackPanel>
-</UniformGrid>
+<ItemsControl x:Name="HomeDrives" Margin="0,8,0,24">
+ <ItemsControl.ItemsPanel>
+  <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+ </ItemsControl.ItemsPanel>
+ <ItemsControl.ItemTemplate>
+  <DataTemplate>
+   <StackPanel Margin="0,0,24,0">
+    <Button Tag="{Binding RootPath}" Click="Drive_Click" AllowDrop="True"
+            DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop"
+            ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left"
+            Padding="6" Margin="0,0,4,4">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEDA2;" Margin="0,0,8,0"/>
+      <TextBlock Text="{Binding DisplayName}"/>
+     </StackPanel>
+    </Button>
+    <ProgressBar Value="{Binding UsedPercent}" Height="14" Margin="4,8,4,4"/>
+    <TextBlock Text="{Binding SpaceText}"/>
+   </StackPanel>
+  </DataTemplate>
+ </ItemsControl.ItemTemplate>
+</ItemsControl>
 <!-- ================= Recent Items ================= -->
 <Grid>
 <Grid.ColumnDefinitions>
