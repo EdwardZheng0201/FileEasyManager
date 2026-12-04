@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         RecentFiles.ItemsSource = samples.Where(x => !x.Folder).Take(5).ToList();
         PinnedLocations.Add(samples.First(x => x.Name == "ExampleFolder1"));
         PinnedLocations.Add(samples.First(x => x.Name == "ExampleFolder5"));
+        PinnedLocations.CollectionChanged += (_, _) => UpdateItemCount();
         ShowPage([]);
     }
     private Task NavigateAsync(BrowseLocation destination)
@@ -119,7 +120,6 @@ public partial class MainWindow : Window
         updateHistory?.Invoke(destination);
         currentLocation = destination;
         ShowPage(items);
-        Feedback.Text = "Ready.";
     }
 
     private void ShowPage(List<PreviewItem> items)
@@ -136,7 +136,6 @@ public partial class MainWindow : Window
         BackButton.IsEnabled = back.Count > 0;
         ForwardButton.IsEnabled = forward.Count > 0;
         UpButton.IsEnabled = currentPath is not "Home" and not "This PC";
-        DataStatus.Text = currentLocation.IsLocal || currentPath == "This PC" ? "Local files" : "Example data";
         ApplySort();
         UpdateSelection();
     }
@@ -157,6 +156,7 @@ public partial class MainWindow : Window
 
             foreach (var drive in drives)
                 availableDrives.Add(drive);
+            UpdateItemCount();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -280,7 +280,6 @@ public partial class MainWindow : Window
         if (currentPath == "Home")
         {
             await RefreshDrivesAsync(showErrorDialog: true);
-            Feedback.Text = "Ready.";
             return;
         }
 
@@ -322,11 +321,38 @@ public partial class MainWindow : Window
 
     // -------------------- Selection and Opening --------------------
     private void Selection_Changed(object sender, SelectionChangedEventArgs e) => UpdateSelection();
+    private void HomeSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (currentPath == "Home") UpdateItemCount();
+    }
+
     private void UpdateSelection()
     {
         OpenButton.IsEnabled = RenameButton.IsEnabled = FileList.SelectedItems.Count == 1;
         CopyButton.IsEnabled = CutButton.IsEnabled = MoveButton.IsEnabled = DeleteButton.IsEnabled = FileList.SelectedItems.Count > 0;
-        ItemCount.Text = currentPath == "Home" ? "Home" : $"{FileList.Items.Count} items, {FileList.SelectedItems.Count} selected";
+        UpdateItemCount();
+    }
+
+    private void UpdateItemCount()
+    {
+        int itemCount;
+        int selectedCount;
+
+        if (currentPath == "Home")
+        {
+            itemCount = HomeQuickAccess.Children.Count + PinnedLocations.Count + HomeDrives.Items.Count
+                + RecentFolders.Items.Count + RecentFiles.Items.Count;
+            selectedCount = RecentFolders.SelectedItems.Count + RecentFiles.SelectedItems.Count;
+        }
+        else
+        {
+            itemCount = FileList.Items.Count;
+            selectedCount = FileList.SelectedItems.Count;
+        }
+
+        ItemCount.Text = $"{itemCount} {(itemCount == 1 ? "item" : "items")}";
+        if (selectedCount > 0)
+            ItemCount.Text += $" | Selected {selectedCount} {(selectedCount == 1 ? "item" : "items")}";
     }
     private async Task OpenItemAsync(PreviewItem? item)
     {

@@ -170,12 +170,9 @@
   <!-- ============================== Bottom - Status Bar ============================== -->
   <StatusBar DockPanel.Dock="Bottom">
    <StatusBarItem>
-<TextBlock x:Name="ItemCount"/>
+<TextBlock x:Name="ItemCount" Text="0 items"/>
 </StatusBarItem>
-   <StatusBarItem>
-<TextBlock x:Name="DataStatus" Text="Example data"/>
-</StatusBarItem>
-  </StatusBar>
+</StatusBar>
   <!-- ============================== Top - Navigation, Address Bar and Search Placeholder ============================== -->
   <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
    <Grid.ColumnDefinitions>
@@ -357,8 +354,7 @@
     <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8A9;" Margin="0,0,8,0"/><TextBlock Text="View  ⌄"/></StackPanel>
    </Button>
   </WrapPanel>
-  <!-- ============================== Bottom - Operation Feedback ============================== -->
-  <TextBlock DockPanel.Dock="Bottom" x:Name="Feedback" Text="Ready." Margin="0,8,0,8" TextWrapping="Wrap"/>
+  <TextBlock x:Name="Feedback" Visibility="Collapsed"/>
   <Grid>
    <Grid.ColumnDefinitions>
 <ColumnDefinition Width="200"/>
@@ -447,7 +443,7 @@
 <!-- ================= Quick Access ================= -->
 <TextBlock Text="Quick Access"/>
 <Separator/>
-<WrapPanel Margin="0,8,0,24">
+<WrapPanel x:Name="HomeQuickAccess" Margin="0,8,0,24">
 <Button Tag="C:\Desktop" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" Width="140" Height="48">
 <StackPanel Orientation="Horizontal">
 <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8B7;" Margin="0,0,8,0"/>
@@ -523,7 +519,7 @@
 <StackPanel Grid.Column="0" Margin="4">
 <TextBlock Text="Recent Folders"/>
 <Separator/>
-<ListView x:Name="RecentFolders" Height="220" Margin="0,8,0,0" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
+<ListView x:Name="RecentFolders" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
 <ListView.View>
 <GridView>
 <GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding Name}"/>
@@ -536,7 +532,7 @@
 <StackPanel Grid.Column="1" Margin="4">
 <TextBlock Text="Recent Files / Programs"/>
 <Separator/>
-<ListView x:Name="RecentFiles" Height="220" Margin="0,8,0,0" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
+<ListView x:Name="RecentFiles" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
 <ListView.View>
 <GridView>
 <GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding Name}"/>
