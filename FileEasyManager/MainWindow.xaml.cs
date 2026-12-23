@@ -220,23 +220,27 @@ public partial class MainWindow : Window
     }
     // -------------------- Navigation Buttons and Address Bar --------------------
 
-    private async void Location_Click(object sender, RoutedEventArgs e)
+    private async void Location_Click(object sender, RoutedEventArgs e) =>
+        await OpenLocationAsync((Button)sender);
+
+    private async Task OpenLocationAsync(Button button)
     {
-        var button = (Button)sender;
-        if (button.Tag is "Known:Documents")
+        if (button.CommandParameter is string folderName)
         {
-            string path = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            string? path = KnownFolderPaths.GetPath(folderName);
             if (string.IsNullOrEmpty(path))
             {
-                Feedback.Text = "The Documents folder is unavailable.";
+                MessageBox.Show(this, $"The {folderName} folder is unavailable.",
+                    "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
             await NavigateAsync(new BrowseLocation(path, IsLocal: true));
             return;
         }
+
         await NavigateAsync(new BrowseLocation((string)button.Tag,
-            button.DataContext is PreviewItem { FullPath: not null }));
+            button.DataContext is DriveDisplayItem or PreviewItem { FullPath: not null }));
     }
 
     private async void Back_Click(object sender, RoutedEventArgs e)
@@ -417,10 +421,9 @@ public partial class MainWindow : Window
     private async void LocationMenu_Click(object sender, RoutedEventArgs e)
     {
         if (((ContextMenu)sender).PlacementTarget is not Button button) return;
-        if (e.OriginalSource is MenuItem { Tag: "Pin" }) PinFolders(samples.Where(x => x.Path == (string)button.Tag));
-        else if (e.OriginalSource is MenuItem { Tag: "ClosePrograms" }) ShowCloseProgramsPreview(samples.FirstOrDefault(x => x.Path == (string)button.Tag));
-        else if (button.DataContext is DriveDisplayItem drive) await NavigateAsync(new BrowseLocation(drive.RootPath, IsLocal: true));
-        else await NavigateAsync(new BrowseLocation((string)button.Tag));
+        if (e.OriginalSource is MenuItem { Tag: "Pin" }) PinFolders(GetLocationMenuFolders(button));
+        else if (e.OriginalSource is MenuItem { Tag: "ClosePrograms" }) ShowCloseProgramsPreview(GetLocationMenuFolders(button).FirstOrDefault());
+        else await OpenLocationAsync(button);
     }
     private async void Files_KeyDown(object sender, KeyEventArgs e)
     {

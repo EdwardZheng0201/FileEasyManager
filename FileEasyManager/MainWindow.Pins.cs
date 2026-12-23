@@ -33,6 +33,18 @@ public partial class MainWindow
     }
 
     // -------------------- Context menu --------------------
+    private IEnumerable<PreviewItem> GetLocationMenuFolders(Button button)
+    {
+        if (button.CommandParameter is not string folderName)
+            return samples.Where(x => x.Path == button.Tag as string);
+
+        string? path = KnownFolderPaths.GetPath(folderName);
+        if (string.IsNullOrEmpty(path))
+            return [];
+
+        return [new PreviewItem(folderName, "", true, FullPath: path)];
+    }
+
     private void PinMenu_Opened(object sender, RoutedEventArgs e)
     {
         var menu = (ContextMenu)sender;
@@ -41,7 +53,7 @@ public partial class MainWindow
         IEnumerable<PreviewItem> folders = menu.PlacementTarget switch
         {
             ListView list => list.SelectedItems.Cast<PreviewItem>(),
-            Button button => samples.Where(x => x.Path == button.Tag as string),
+            Button button => GetLocationMenuFolders(button),
             _ => []
         };
         var selection = folders.ToArray();
