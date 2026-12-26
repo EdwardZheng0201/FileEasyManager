@@ -438,7 +438,6 @@ public partial class MainWindow : Window
 public record PreviewItem(string Name, string Parent, bool Folder, long? Bytes = 0, DateTime? ModifiedAt = null, string? FullPath = null)
 {
     public string Path => FullPath ?? (Parent == "This PC" ? Name + "\\" : Parent.TrimEnd('\\') + "\\" + Name);
-    public string Icon => Folder ? "\uE8B7" : "\uE8A5";
     public string Type => Folder ? "File folder" : System.IO.Path.GetExtension(Name) + " file";
     public DateTime ModifiedDate => ModifiedAt ?? new DateTime(2026, 10, 27, 10, 30, 0);
     public string Modified => ModifiedDate.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
