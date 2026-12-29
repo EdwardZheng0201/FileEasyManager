@@ -332,7 +332,8 @@ public partial class MainWindow : Window
 
     private void UpdateSelection()
     {
-        OpenButton.IsEnabled = RenameButton.IsEnabled = FileList.SelectedItems.Count == 1;
+        OpenButton.IsEnabled = FileList.SelectedItems.Count == 1;
+        RenameButton.IsEnabled = CanRename;
         CopyButton.IsEnabled = CutButton.IsEnabled = MoveButton.IsEnabled = DeleteButton.IsEnabled = FileList.SelectedItems.Count > 0;
         UpdateItemCount();
     }
@@ -368,9 +369,78 @@ public partial class MainWindow : Window
     private async void Recent_DoubleClick(object sender, MouseButtonEventArgs e)
     {
         var list = (ListView)sender;
-        if (ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) is ListViewItem)
-            await OpenItemAsync(list.SelectedItem as PreviewItem);
+        if (Keyboard.FocusedElement is TextBox editor && list.IsAncestorOf(editor)) return;
+        if (ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) is ListViewItem { DataContext: PreviewItem item })
+            await OpenItemAsync(item);
     }
+    private async void FileMenu_Opening(object sender, ContextMenuEventArgs e)
+    {
+        var list = (ListView)sender;
+        if (e.Source is TextBox) return;
+        var items = list.SelectedItems.Cast<PreviewItem>().ToArray();
+        if (items.Length == 0)
+        {
+            e.Handled = true;
+            var background = (ContextMenu)FindResource("BackgroundMenu");
+            background.PlacementTarget = list;
+            background.IsOpen = true;
+            return;
+        }
+        if (items.Any(item => item.FullPath == null)) return;
+
+        e.Handled = true;
+        var point = list.PointToScreen(Mouse.GetPosition(list));
+        if (e.CursorLeft == -1 && e.CursorTop == -1 &&
+            list.ItemContainerGenerator.ContainerFromItem(items[0]) is ListViewItem row)
+            point = row.PointToScreen(new Point(8, row.ActualHeight));
+
+        var paths = items.Select(item => item.Path).ToArray();
+        bool folders = items.All(item => item.Folder);
+        bool pinned = paths.All(path => PinnedLocations.Any(pin => pin.Path == path));
+        var location = currentLocation;
+        int request = browseRequest;
+        try
+        {
+            var command = ShellContextMenu.Show(this, point, paths, folders, pinned, list == FileList && CanRename);
+            switch (command)
+            {
+                case ShellContextMenu.Command.OpenFolder:
+                    await OpenItemAsync(items[0]);
+                    break;
+                case ShellContextMenu.Command.Pin:
+                    PinFolders(items);
+                    break;
+                case ShellContextMenu.Command.Unpin:
+                    foreach (var pin in PinnedLocations.Where(pin => paths.Contains(pin.Path)).ToList())
+                        PinnedLocations.Remove(pin);
+                    break;
+                case ShellContextMenu.Command.ClosePrograms:
+                    ShowCloseProgramsPreview(items[0]);
+                    break;
+                case ShellContextMenu.Command.QuickMove:
+                    var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Quick Move (preview)" };
+                    foreach (var pin in PinnedLocations.Where(pin => pin.FullPath != null))
+                        picker.CustomPlaces.Add(new Microsoft.Win32.FileDialogCustomPlace(pin.Path));
+                    if (picker.ShowDialog(this) == true)
+                        MessageBox.Show(this, $"Preview only. Move {items.Length} item(s) to {picker.FolderName}", "Quick Move");
+                    break;
+                case ShellContextMenu.Command.Rename:
+                    if (request == browseRequest && ReferenceEquals(FileList.SelectedItem, items[0])) BeginRename();
+                    break;
+                case ShellContextMenu.Command.Invoked:
+                    if (request == browseRequest && IsLoaded)
+                        await LoadLocationAsync(location);
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or Win32Exception
+            or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            MessageBox.Show(this, ex.Message, "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+
     private void List_RightClick(object sender, MouseButtonEventArgs e)
     {
         var list = (ListView)sender;
@@ -405,6 +475,7 @@ public partial class MainWindow : Window
     {
         string action = (string)((Button)sender).Tag;
         if (action == "Open") await OpenItemAsync(FileList.SelectedItem as PreviewItem);
+        else if (action == "Rename") BeginRename();
         else Preview(action);
     }
     private async void Menu_Click(object sender, RoutedEventArgs e)
@@ -415,7 +486,7 @@ public partial class MainWindow : Window
         if (action == "Pin") PinFolders(list?.SelectedItems.Cast<PreviewItem>() ?? []);
         else if (action == "ClosePrograms") ShowCloseProgramsPreview(list?.SelectedItem as PreviewItem);
         else if (action == "Open") await OpenItemAsync(list?.SelectedItem as PreviewItem);
-        else if (action == "Refresh") await LoadLocationAsync(currentLocation);
+        else if (action == "Refresh") Refresh_Click(sender, e);
         else Preview(action);
     }
     private async void LocationMenu_Click(object sender, RoutedEventArgs e)
@@ -427,6 +498,13 @@ public partial class MainWindow : Window
     }
     private async void Files_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.OriginalSource is TextBox) return;
+        if (e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            BeginRename();
+            return;
+        }
         if (e.Key != Key.Enter) return;
         e.Handled = true;
         await OpenItemAsync(FileList.SelectedItem as PreviewItem);

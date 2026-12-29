@@ -17,91 +17,16 @@
    </Border>
   </DataTemplate>
   <ContextMenu x:Key="FileMenu" x:Shared="False" MenuItem.Click="Menu_Click" Opened="PinMenu_Opened">
-<MenuItem Header="Pin to Quick Access" Tag="Pin"/>
-<MenuItem Header="Close all programs..." Tag="ClosePrograms"/>
-<MenuItem Header="Open" Tag="Open">
-<MenuItem.Icon>
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8E5;"/>
-</MenuItem.Icon>
-</MenuItem>
-<MenuItem Header="Ask Copilot"/>
-<MenuItem Header="Send to another device"/>
-<MenuItem Header="Upload to Quark Drive"/>
-<MenuItem Header="Move to OneDrive - Work or school"/>
-<MenuItem Header="Move to OneDrive - Personal"/>
-<MenuItem Header="Edit with Notepad++"/>
-<MenuItem Header="Open with">
-<MenuItem Header="Notepad"/>
-<MenuItem Header="Notepad++"/>
-<MenuItem Header="Choose another app..."/>
-</MenuItem>
-<MenuItem Header="Huorong Security">
-<MenuItem Header="Scan for viruses"/>
-<MenuItem Header="Check file security"/>
-</MenuItem>
-<MenuItem Header="Edit in Notepad"/>
-<MenuItem Header="Send using ASUS GlideX"/>
-<MenuItem Header="Upload to 123 Cloud Drive"/>
-<MenuItem Header="Add to favourites"/>
-<Separator/>
-<MenuItem Header="7-Zip">
-<MenuItem Header="Add to archive..."/>
-<MenuItem Header="Compress to ZIP"/>
-<MenuItem Header="Extract files..."/>
-<MenuItem Header="Extract here"/>
-</MenuItem>
-<Separator/>
-<MenuItem Header="Give access to">
-<MenuItem Header="Specific people..."/>
-<MenuItem Header="Remove access"/>
-</MenuItem>
-<MenuItem Header="Copy as path"/>
-<MenuItem Header="Share"/>
-<MenuItem Header="Send via QQ">
-<MenuItem Header="Send to a contact"/>
-<MenuItem Header="Send to my devices"/>
-</MenuItem>
-<Separator/>
-<MenuItem Header="Send to">
-<MenuItem Header="Desktop (create shortcut)"/>
-<MenuItem Header="Compressed (zipped) folder"/>
-<MenuItem Header="Documents"/>
-<MenuItem Header="Mail recipient"/>
-</MenuItem>
-<MenuItem Header="Delete file (Tencent PC Manager)"/>
-<MenuItem Header="Unlock file (Tencent PC Manager)"/>
-<MenuItem Header="Shred file (Tencent PC Manager)"/>
-<Separator/>
-<MenuItem Header="Cut" Tag="Cut">
-<MenuItem.Icon>
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8C6;"/>
-</MenuItem.Icon>
-</MenuItem>
-<MenuItem Header="Copy" Tag="Copy">
-<MenuItem.Icon>
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8C8;"/>
-</MenuItem.Icon>
-</MenuItem>
-<MenuItem Header="Move to..." Tag="Move">
-<MenuItem.Icon>
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8DE;"/>
-</MenuItem.Icon>
-</MenuItem>
-<Separator/>
-<MenuItem Header="Create shortcut"/>
-<MenuItem Header="Delete" Tag="Delete">
-<MenuItem.Icon>
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE74D;"/>
-</MenuItem.Icon>
-</MenuItem>
-<MenuItem Header="Rename" Tag="Rename">
-<MenuItem.Icon>
-<TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8AC;"/>
-</MenuItem.Icon>
-</MenuItem>
-<Separator/>
-<MenuItem Header="Properties"/>
-</ContextMenu>
+   <MenuItem Header="Open" Tag="Open"/>
+   <MenuItem Header="Pin to Quick Access" Tag="Pin"/>
+   <MenuItem Header="Close all programs (preview)..." Tag="ClosePrograms"/>
+   <Separator/>
+   <MenuItem Header="Cut" Tag="Cut"/>
+   <MenuItem Header="Copy" Tag="Copy"/>
+   <MenuItem Header="Move to..." Tag="Move"/>
+   <MenuItem Header="Delete" Tag="Delete"/>
+   <MenuItem Header="Properties"/>
+  </ContextMenu>
   <ContextMenu x:Key="LocationMenu" x:Shared="False" MenuItem.Click="LocationMenu_Click" Opened="PinMenu_Opened">
 <MenuItem Header="Pin to Quick Access" Tag="Pin"/>
 <MenuItem Header="Close all programs..." Tag="ClosePrograms"/>
@@ -160,12 +85,12 @@
   <DataTemplate x:Key="SmallTemplate">
    <StackPanel Orientation="Horizontal" Width="190" Height="24" ToolTip="{Binding Path}">
     <local:ShellIcon Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
-    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Width="165"/>
+    <Border x:Name="NameCell"><TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Width="165"/></Border>
    </StackPanel>
   </DataTemplate>
-  <DataTemplate x:Key="MediumTemplate"><StackPanel Width="110" Height="78" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="32" Height="32" Margin="0,4,0,8" VerticalAlignment="Center"/><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></StackPanel></DataTemplate>
-  <DataTemplate x:Key="LargeTemplate"><StackPanel Width="130" Height="100" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="48" Height="48" Margin="0,4,0,8" VerticalAlignment="Center"/><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></StackPanel></DataTemplate>
-  <DataTemplate x:Key="ExtraLargeTemplate"><StackPanel Width="150" Height="140" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="80" Height="80" Margin="0,4,0,8" VerticalAlignment="Center"/><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></StackPanel></DataTemplate>
+  <DataTemplate x:Key="MediumTemplate"><StackPanel Width="110" Height="78" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="32" Height="32" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
+  <DataTemplate x:Key="LargeTemplate"><StackPanel Width="130" Height="100" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="48" Height="48" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
+  <DataTemplate x:Key="ExtraLargeTemplate"><StackPanel Width="150" Height="140" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="80" Height="80" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
  </Window.Resources>
  <DockPanel Margin="8">
   <!-- ============================== Bottom - Status Bar ============================== -->
@@ -520,7 +445,7 @@
 <StackPanel Grid.Column="0" Margin="4">
 <TextBlock Text="Recent Folders"/>
 <Separator/>
-<ListView x:Name="RecentFolders" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
+<ListView x:Name="RecentFolders" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
 <ListView.View>
 <GridView>
 <GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding Name}"/>
@@ -533,7 +458,7 @@
 <StackPanel Grid.Column="1" Margin="4">
 <TextBlock Text="Recent Files / Programs"/>
 <Separator/>
-<ListView x:Name="RecentFiles" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
+<ListView x:Name="RecentFiles" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
 <ListView.View>
 <GridView>
 <GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding Name}"/>
@@ -553,7 +478,7 @@
 </DockPanel>
     <Grid>
      <!-- ============================== File list ============================== -->
-     <ListView x:Name="FileList" SelectionMode="Extended" SelectionChanged="Selection_Changed" MouseDoubleClick="Files_DoubleClick" KeyDown="Files_KeyDown" GridViewColumnHeader.Click="Sort_Click" ContextMenu="{StaticResource FileMenu}" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
+     <ListView x:Name="FileList" SelectionMode="Extended" SelectionChanged="Selection_Changed" MouseDoubleClick="Files_DoubleClick" KeyDown="Files_KeyDown" GridViewColumnHeader.Click="Sort_Click" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
       <ListView.View>
 <GridView AllowsColumnReorder="False">
        <GridViewColumn Header="Name" Width="290">
@@ -561,7 +486,7 @@
 <DataTemplate>
 <StackPanel Orientation="Horizontal">
 <local:ShellIcon Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
-<TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+<Border x:Name="NameCell"><TextBlock Text="{Binding Name}" VerticalAlignment="Center"/></Border>
 </StackPanel>
 </DataTemplate>
 </GridViewColumn.CellTemplate>
