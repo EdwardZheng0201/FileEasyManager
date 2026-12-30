@@ -15,6 +15,12 @@ public sealed class ShellIcon : Image
     private static readonly Task<Dispatcher> worker = StartWorker();
     private int request;
 
+    internal static void InvalidateDrive(string root)
+    {
+        foreach (var id in cache.Keys.Where(id => id.Key.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToArray())
+            cache.Remove(id);
+    }
+
     public ShellIcon()
     {
         Loaded += (_, _) => LoadIcon();

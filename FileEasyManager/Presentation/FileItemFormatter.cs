@@ -7,6 +7,9 @@ public sealed class FileItemFormatter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
+        if (value is DriveDisplayItem drive && parameter is "DriveSpace")
+            return $"{FormatSize(drive.UsedBytes)} used / {FormatSize(drive.TotalBytes)} total";
+
         if (value is not FileItem item) return string.Empty;
 
         return parameter switch

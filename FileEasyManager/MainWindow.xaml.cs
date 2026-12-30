@@ -1,5 +1,4 @@
-﻿using System.Collections.ObjectModel;
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,8 +23,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        HomeDrives.ItemsSource = availableDrives;
-        SidebarDrives.ItemsSource = availableDrives;
         Loaded += MainWindow_Loaded;
         detailsView = FileList.View as GridView;
         PinnedLocations.CollectionChanged += (_, _) => UpdateItemCount();
@@ -58,10 +55,8 @@ public partial class MainWindow : Window
             }
             else if (destination.Kind == LocationKind.ThisPC)
             {
-                await RefreshDrivesAsync(showErrorDialog: true);
-                items = availableDrives
-                    .Select(drive => FileItem.FromFolder(drive.RootPath, drive.DisplayName))
-                    .ToList();
+                if (!await RefreshDrivesAsync(showErrorDialog: true)) return;
+                items = DriveRows();
             }
             else
             {
@@ -104,79 +99,6 @@ public partial class MainWindow : Window
         UpdateSelection();
     }
 
-    private readonly ObservableCollection<DriveDisplayItem> availableDrives = [];
-
-    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
-    {
-        await RefreshDrivesAsync();
-    }
-
-    private async Task RefreshDrivesAsync(bool showErrorDialog = false)
-    {
-        try
-        {
-            var drives = await Task.Run(ReadAvailableDrives);
-            availableDrives.Clear();
-
-            foreach (var drive in drives)
-                availableDrives.Add(drive);
-            UpdateItemCount();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            string message = "Cannot list drives: " + ex.Message;
-            Feedback.Text = message;
-
-            if (showErrorDialog)
-                MessageBox.Show(this, message, "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
-    private static List<DriveDisplayItem> ReadAvailableDrives()
-    {
-        var drives = new List<DriveDisplayItem>();
-
-        foreach (var drive in DriveInfo.GetDrives())
-        {
-            try
-            {
-                if (!drive.IsReady)
-                    continue;
-
-                long totalBytes = drive.TotalSize;
-                long freeBytes = drive.TotalFreeSpace;
-                long usedBytes = Math.Max(0, totalBytes - freeBytes);
-                int usedPercent = totalBytes == 0
-                    ? 0
-                    : (int)Math.Clamp(usedBytes * 100d / totalBytes, 0, 100);
-
-                string volumeLabel = drive.VolumeLabel;
-                string displayName = string.IsNullOrWhiteSpace(volumeLabel)
-                    ? $"Local Disk ({drive.Name.TrimEnd('\\')})"
-                    : $"{volumeLabel} ({drive.Name.TrimEnd('\\')})";
-
-                drives.Add(new DriveDisplayItem(
-                    drive.Name,
-                    displayName,
-                    usedPercent,
-                    $"{FormatDriveSize(usedBytes)} used / {FormatDriveSize(totalBytes)} total"));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                continue;
-            }
-        }
-
-        return drives;
-    }
-
-    private static string FormatDriveSize(long bytes)
-    {
-        const double gigabyte = 1024d * 1024 * 1024;
-
-        return $"{bytes / gigabyte:0.##} GB";
-    }
-
     // -------------------- Navigation Buttons and Address Bar --------------------
 
     private async void Location_Click(object sender, RoutedEventArgs e) =>
@@ -210,7 +132,7 @@ public partial class MainWindow : Window
         await LoadLocationAsync(destination, _ =>
         {
             forward.Push(currentLocation);
-            back.Pop();
+            if (back.TryPeek(out var top) && top == destination) back.Pop();
         });
     }
 
@@ -221,7 +143,7 @@ public partial class MainWindow : Window
         await LoadLocationAsync(destination, _ =>
         {
             back.Push(currentLocation);
-            forward.Pop();
+            if (forward.TryPeek(out var top) && top == destination) forward.Pop();
         });
     }
 

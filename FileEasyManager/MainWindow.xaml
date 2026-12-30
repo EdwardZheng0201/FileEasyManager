@@ -431,8 +431,8 @@
       <TextBlock Text="{Binding DisplayName}"/>
      </StackPanel>
     </Button>
-    <ProgressBar Value="{Binding UsedPercent}" Height="14" Margin="4,8,4,4"/>
-    <TextBlock Text="{Binding SpaceText}"/>
+    <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Height="14" Margin="4,8,4,4"/>
+    <TextBlock Text="{Binding Converter={StaticResource FileItemFormatter}, ConverterParameter=DriveSpace}"/>
    </StackPanel>
   </DataTemplate>
  </ItemsControl.ItemTemplate>
