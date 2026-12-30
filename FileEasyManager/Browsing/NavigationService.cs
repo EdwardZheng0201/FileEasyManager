@@ -7,6 +7,7 @@ internal sealed class NavigationService
     private readonly List<BrowseLocation> back = [];
     private readonly List<BrowseLocation> forward = [];
     private Request? pending;
+    private CancellationTokenSource? readCancellation;
 
     public BrowseLocation Current { get; private set; } = BrowseLocation.Home;
     public bool CanGoBack => back.Count > 0;
@@ -15,7 +16,7 @@ internal sealed class NavigationService
     public int Version { get; private set; }
 
     public enum Direction { Open, Back, Forward }
-    public sealed record Request(int Version, BrowseLocation Destination, Direction Direction);
+    public sealed record Request(int Version, BrowseLocation Destination, Direction Direction, CancellationToken Token);
 
     public Request Open(BrowseLocation destination) => Begin(destination, Direction.Open);
     public Request? Back() => CanGoBack ? Begin(back[^1], Direction.Back) : null;
@@ -24,12 +25,17 @@ internal sealed class NavigationService
 
     private Request Begin(BrowseLocation destination, Direction direction)
     {
-        pending = new Request(++Version, destination, direction);
+        CancelPending();
+        if (destination.IsLocal) readCancellation = new CancellationTokenSource();
+        pending = new Request(Version, destination, direction, readCancellation?.Token ?? default);
         return pending;
     }
 
     public void CancelPending()
     {
+        readCancellation?.Cancel();
+        readCancellation?.Dispose();
+        readCancellation = null;
         pending = null;
         Version++;
     }
@@ -37,6 +43,8 @@ internal sealed class NavigationService
     public bool TryCommit(Request request)
     {
         if (!ReferenceEquals(request, pending)) return false;
+        readCancellation?.Dispose();
+        readCancellation = null;
         pending = null;
 
         switch (request.Direction)

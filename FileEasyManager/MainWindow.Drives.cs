@@ -23,6 +23,8 @@ public partial class MainWindow
     {
         closed = true;
         navigation.CancelPending();
+        CancelHover();
+        CloseMovePanels(0);
         driveWatcher?.Dispose();
         base.OnClosed(e);
     }
@@ -74,12 +76,10 @@ public partial class MainWindow
         if (removed.Count > 0)
         {
             foreach (string root in removed) ShellIcon.InvalidateDrive(root);
-            if (pendingTarget != null && removed.Contains(Path.GetPathRoot(pendingTarget.Path)!))
+            if ((pendingTarget != null && removed.Contains(Path.GetPathRoot(pendingTarget.Path)!)) ||
+                movePanels.Any(panel => panel.Tag is string path && removed.Contains(Path.GetPathRoot(path)!)))
             {
-                hoverTimer.Stop();
-                pendingTarget = null;
-                pendingAnchor = null;
-                hoverPath = null;
+                CancelHover();
                 CloseMovePanels(0);
             }
 

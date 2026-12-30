@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly NavigationService navigation = new();
     private BrowseLocation currentLocation => navigation.Current;
     private string currentPath => currentLocation.Path;
+    private int skippedItems;
     private string sortProperty = nameof(FileItem.DisplayName);
     private ListSortDirection sortDirection = ListSortDirection.Ascending;
 
@@ -35,13 +36,16 @@ public partial class MainWindow : Window
         if (request == null) return;
         var destination = request.Destination;
         List<FileItem> items;
+        int skipped = 0;
 
         try
         {
             if (destination.IsLocal)
             {
                 Feedback.Text = "Loading " + destination.Path + "...";
-                items = await Task.Run(() => FileSystemReader.ReadFolder(destination.Path));
+                var result = await FileSystemReader.ReadFolderAsync(destination.Path, request.Token);
+                items = result.Items;
+                skipped = result.Skipped;
             }
             else if (destination.Kind == LocationKind.ThisPC)
             {
@@ -52,6 +56,10 @@ public partial class MainWindow : Window
             {
                 items = [];
             }
+        }
+        catch (OperationCanceledException) when (request.Token.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -67,11 +75,12 @@ public partial class MainWindow : Window
 
         if (!navigation.TryCommit(request)) return;
         Feedback.Text = "";
-        ShowPage(items);
+        ShowPage(items, skipped);
     }
 
-    private void ShowPage(List<FileItem> items)
+    private void ShowPage(List<FileItem> items, int skipped = 0)
     {
+        skippedItems = skipped;
         bool home = currentLocation.Kind == LocationKind.Home;
         HomeView.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
         FolderView.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
@@ -203,6 +212,7 @@ public partial class MainWindow : Window
         }
 
         ItemCount.Text = $"{itemCount} {(itemCount == 1 ? "item" : "items")}";
+        if (skippedItems > 0) ItemCount.Text += $" | {skippedItems} skipped";
         if (selectedCount > 0)
             ItemCount.Text += $" | Selected {selectedCount} {(selectedCount == 1 ? "item" : "items")}";
     }
@@ -307,9 +317,12 @@ public partial class MainWindow : Window
     private void ApplySort()
     {
         var view = CollectionViewSource.GetDefaultView(FileList.ItemsSource);
-        view.SortDescriptions.Clear();
-        view.SortDescriptions.Add(new SortDescription(nameof(FileItem.IsFolder), ListSortDirection.Descending));
-        view.SortDescriptions.Add(new SortDescription(sortProperty, sortDirection));
+        using (view.DeferRefresh())
+        {
+            view.SortDescriptions.Clear();
+            view.SortDescriptions.Add(new SortDescription(nameof(FileItem.IsFolder), ListSortDirection.Descending));
+            view.SortDescriptions.Add(new SortDescription(sortProperty, sortDirection));
+        }
         string label = sortProperty switch { "DisplayName" => "Name", "Extension" => "Type", "ModifiedAt" => "Date modified", "SizeBytes" => "Size", _ => sortProperty };
         SortLabel.Text = $"{label} {(sortDirection == ListSortDirection.Ascending ? "↑" : "↓")}";
         UpdateSortChecks();

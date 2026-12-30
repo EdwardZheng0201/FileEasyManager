@@ -17,6 +17,18 @@
     </StackPanel>
    </Border>
   </DataTemplate>
+  <DataTemplate x:Key="MoveRow">
+   <Button Padding="6" HorizontalContentAlignment="Left" AllowDrop="True"
+           Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}"
+           DragOver="Move_RowOver" DragLeave="Move_TargetLeave" Drop="Move_RowDrop">
+    <TextBlock x:Name="MoveName" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+   </Button>
+   <DataTemplate.Triggers>
+    <DataTrigger Binding="{Binding IsFolder}" Value="True">
+     <Setter TargetName="MoveName" Property="Text" Value="{Binding Name, StringFormat={}{0}   &gt;}"/>
+    </DataTrigger>
+   </DataTemplate.Triggers>
+  </DataTemplate>
   <ContextMenu x:Key="FileMenu" x:Shared="False" MenuItem.Click="Menu_Click" Opened="PinMenu_Opened">
    <MenuItem Header="Open" Tag="Open"/>
    <MenuItem Header="Pin to Quick Access" Tag="Pin"/>
