@@ -11,11 +11,9 @@ namespace FileEasyManager;
 public partial class MainWindow : Window
 {
     // -------------------- Navigation State --------------------
-    private BrowseLocation currentLocation = BrowseLocation.Home;
+    private readonly NavigationService navigation = new();
+    private BrowseLocation currentLocation => navigation.Current;
     private string currentPath => currentLocation.Path;
-    private readonly Stack<BrowseLocation> back = new();
-    private readonly Stack<BrowseLocation> forward = new();
-    private int browseRequest;
     private string sortProperty = nameof(FileItem.DisplayName);
     private ListSortDirection sortDirection = ListSortDirection.Ascending;
 
@@ -28,22 +26,14 @@ public partial class MainWindow : Window
         PinnedLocations.CollectionChanged += (_, _) => UpdateItemCount();
         ShowPage([]);
     }
-    private Task NavigateAsync(BrowseLocation destination)
-    {
-        return LoadLocationAsync(destination, loaded =>
-        {
-            if (loaded.Kind == currentLocation.Kind &&
-                string.Equals(loaded.Path, currentPath, StringComparison.OrdinalIgnoreCase)) return;
 
-            back.Push(currentLocation);
-            forward.Clear();
-        });
-    }
+    private Task NavigateAsync(BrowseLocation destination) => LoadLocationAsync(navigation.Open(destination));
 
     /// <summary>Loads a location before changing the displayed page or its history.</summary>
-    private async Task LoadLocationAsync(BrowseLocation destination, Action<BrowseLocation>? updateHistory = null)
+    private async Task LoadLocationAsync(NavigationService.Request? request)
     {
-        int request = ++browseRequest;
+        if (request == null) return;
+        var destination = request.Destination;
         List<FileItem> items;
 
         try
@@ -55,7 +45,7 @@ public partial class MainWindow : Window
             }
             else if (destination.Kind == LocationKind.ThisPC)
             {
-                if (!await RefreshDrivesAsync(showErrorDialog: true)) return;
+                if (!await RefreshDrivesAsync(request.Version)) return;
                 items = DriveRows();
             }
             else
@@ -65,7 +55,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            if (request != browseRequest) return;
+            if (request.Version != navigation.Version) return;
+            navigation.CancelPending();
 
             AddressBox.Text = currentPath;
             string message = $"Cannot open {destination.Path}.{Environment.NewLine}{Environment.NewLine}{ex.Message}";
@@ -74,10 +65,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (request != browseRequest) return;
-
-        updateHistory?.Invoke(destination);
-        currentLocation = destination;
+        if (!navigation.TryCommit(request)) return;
+        Feedback.Text = "";
         ShowPage(items);
     }
 
@@ -92,11 +81,16 @@ public partial class MainWindow : Window
         FolderTitle.Text = currentPath;
         FileList.ItemsSource = items;
         EmptyLabel.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        BackButton.IsEnabled = back.Count > 0;
-        ForwardButton.IsEnabled = forward.Count > 0;
-        UpButton.IsEnabled = currentLocation.IsLocal;
+        UpdateNavigationButtons();
         ApplySort();
         UpdateSelection();
+    }
+
+    private void UpdateNavigationButtons()
+    {
+        BackButton.IsEnabled = navigation.CanGoBack;
+        ForwardButton.IsEnabled = navigation.CanGoForward;
+        UpButton.IsEnabled = navigation.CanGoUp;
     }
 
     // -------------------- Navigation Buttons and Address Bar --------------------
@@ -117,7 +111,7 @@ public partial class MainWindow : Window
         var location = ResolveButton(button);
         if (location == null)
         {
-            ++browseRequest;
+            navigation.CancelPending();
             MessageBox.Show(this, $"The {button.CommandParameter} folder is unavailable.",
                 "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
@@ -125,43 +119,25 @@ public partial class MainWindow : Window
         await NavigateAsync(location);
     }
 
-    private async void Back_Click(object sender, RoutedEventArgs e)
-    {
-        if (!back.TryPeek(out var destination)) return;
+    private async void Back_Click(object sender, RoutedEventArgs e) =>
+        await LoadLocationAsync(navigation.Back());
 
-        await LoadLocationAsync(destination, _ =>
-        {
-            forward.Push(currentLocation);
-            if (back.TryPeek(out var top) && top == destination) back.Pop();
-        });
-    }
+    private async void Forward_Click(object sender, RoutedEventArgs e) =>
+        await LoadLocationAsync(navigation.Forward());
 
-    private async void Forward_Click(object sender, RoutedEventArgs e)
-    {
-        if (!forward.TryPeek(out var destination)) return;
-
-        await LoadLocationAsync(destination, _ =>
-        {
-            back.Push(currentLocation);
-            if (forward.TryPeek(out var top) && top == destination) forward.Pop();
-        });
-    }
-
-    private async void Up_Click(object sender, RoutedEventArgs e)
-    {
-        if (LocationResolver.ParentOf(currentLocation) is { } parent)
-            await NavigateAsync(parent);
-    }
+    private async void Up_Click(object sender, RoutedEventArgs e) =>
+        await LoadLocationAsync(navigation.Up());
 
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
         if (currentLocation.Kind == LocationKind.Home)
         {
-            await RefreshDrivesAsync(showErrorDialog: true);
+            navigation.CancelPending();
+            await RefreshDrivesAsync(navigation.Version);
             return;
         }
 
-        await LoadLocationAsync(currentLocation);
+        await NavigateAsync(currentLocation);
     }
 
     private async void Address_KeyDown(object sender, KeyEventArgs e)
@@ -179,7 +155,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
         {
-            ++browseRequest;
+            navigation.CancelPending();
             AddressBox.Text = currentPath;
             Feedback.Text = ex.Message;
             return;
@@ -189,7 +165,7 @@ public partial class MainWindow : Window
             await NavigateAsync(destination);
         else
         {
-            ++browseRequest;
+            navigation.CancelPending();
             ShowConsolePreview();
         }
     }
@@ -268,7 +244,7 @@ public partial class MainWindow : Window
         bool folders = items.All(item => item.IsFolder);
         bool pinned = paths.All(path => PinnedLocations.Any(pin => pin.FullPath == path));
         var location = currentLocation;
-        int request = browseRequest;
+        int request = navigation.Version;
         try
         {
             var command = ShellContextMenu.Show(this, point, paths, folders, pinned, list == FileList && CanRename);
@@ -295,11 +271,11 @@ public partial class MainWindow : Window
                         MessageBox.Show(this, $"Preview only. Move {items.Length} item(s) to {picker.FolderName}", "Quick Move");
                     break;
                 case ShellContextMenu.Command.Rename:
-                    if (request == browseRequest && ReferenceEquals(FileList.SelectedItem, items[0])) BeginRename();
+                    if (request == navigation.Version && ReferenceEquals(FileList.SelectedItem, items[0])) BeginRename();
                     break;
                 case ShellContextMenu.Command.Invoked:
-                    if (request == browseRequest && IsLoaded)
-                        await LoadLocationAsync(location);
+                    if (request == navigation.Version && IsLoaded)
+                        await NavigateAsync(location);
                     break;
             }
         }

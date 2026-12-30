@@ -104,7 +104,7 @@ public partial class MainWindow
         }
 
         if (item.IsFolder) UpdateFolderPaths(item.FullPath, destination);
-        await LoadLocationAsync(currentLocation);
+        await NavigateAsync(currentLocation);
         if (currentPath != item.ParentPath) return;
 
         var renamed = FileList.Items.Cast<FileItem>().FirstOrDefault(entry => entry.FullPath == destination);
@@ -132,13 +132,7 @@ public partial class MainWindow
             };
         }
 
-        foreach (var history in new[] { back, forward })
-        {
-            var entries = history.Reverse().ToArray();
-            history.Clear();
-            foreach (var entry in entries)
-                history.Push(entry.IsLocal ? LocationResolver.FromPath(Updated(entry.Path)) : entry);
-        }
+        navigation.UpdateFolderPaths(Updated);
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]

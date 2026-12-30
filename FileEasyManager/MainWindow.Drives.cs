@@ -22,14 +22,14 @@ public partial class MainWindow
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
-        ++browseRequest;
+        navigation.CancelPending();
         driveWatcher?.Dispose();
         base.OnClosed(e);
     }
 
     private async void DrivesChanged(object? sender, EventArgs e) => await RefreshDrivesAsync();
 
-    private async Task<bool> RefreshDrivesAsync(bool showErrorDialog = false)
+    private async Task<bool> RefreshDrivesAsync(int? requestVersion = null)
     {
         await driveRefresh.WaitAsync();
         try
@@ -37,15 +37,19 @@ public partial class MainWindow
             if (closed) return false;
             var drives = await Task.Run(DriveReader.ReadAvailableDrives);
             if (closed) return false;
-            ApplyDrives(drives, !showErrorDialog);
+            ApplyDrives(drives, requestVersion == null || requestVersion != navigation.Version);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (closed) return false;
+            if (closed || (requestVersion != null && requestVersion != navigation.Version)) return false;
             Feedback.Text = "Cannot list drives: " + ex.Message;
-            if (showErrorDialog)
+            if (requestVersion != null)
+            {
+                navigation.CancelPending();
+                AddressBox.Text = currentPath;
                 MessageBox.Show(this, Feedback.Text, "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
             return false;
         }
         finally
@@ -69,9 +73,6 @@ public partial class MainWindow
         HomeDrives.ItemsSource = SidebarDrives.ItemsSource = drives;
         if (removed.Count > 0)
         {
-            bool Missing(BrowseLocation location) =>
-                location.IsLocal && removed.Contains(Path.GetPathRoot(location.Path)!);
-
             foreach (string root in removed) ShellIcon.InvalidateDrive(root);
             if (pendingTarget != null && removed.Contains(Path.GetPathRoot(pendingTarget.Path)!))
             {
@@ -82,22 +83,15 @@ public partial class MainWindow
                 CloseMovePanels(0);
             }
 
-            foreach (var history in new[] { back, forward })
+            int version = navigation.Version;
+            bool redirected = navigation.RemoveDrives(removed);
+            UpdateNavigationButtons();
+            if (redirected || version != navigation.Version)
             {
-                var kept = history.Where(entry => !Missing(entry)).Reverse().ToArray();
-                history.Clear();
-                foreach (var entry in kept) history.Push(entry);
-            }
-            BackButton.IsEnabled = back.Count > 0;
-            ForwardButton.IsEnabled = forward.Count > 0;
-
-            if (Missing(currentLocation))
-            {
-                ++browseRequest;
-                currentLocation = BrowseLocation.ThisPC;
-                ShowPage(DriveRows());
+                if (redirected) ShowPage(DriveRows());
+                else AddressBox.Text = currentPath;
                 Feedback.Text = "The drive is no longer available.";
-                return;
+                if (redirected) return;
             }
         }
 
