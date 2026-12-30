@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -46,17 +47,35 @@ public partial class MainWindow
             window.CloseMovePanels(0);
             window.hoverPath = null;
             string? destination = window.droppedPath;
-            window.Feedback.Text = destination == null ? "Drag cancelled." : "Example destination: " + destination;
+            window.Feedback.Text = destination == null ? "Drag cancelled." : "Preview destination: " + destination;
 
         }
     }
     // -------------------- Sidebar Drag Targets --------------------
+    private static string? MovePath(Button button) =>
+        button.CommandParameter is string name ? KnownFolderPaths.GetPath(name) : button.Tag as string;
+
     private void Move_SidebarOver(object sender, DragEventArgs e)
     {
         var button = (Button)sender;
-        HoverMoveTarget(button, new MoveTarget((string)button.Tag, 0), e);
+        string? path = MovePath(button);
+        if (string.IsNullOrEmpty(path))
+        {
+            e.Handled = true;
+            e.Effects = DragDropEffects.None;
+            CloseMovePanels(0);
+            return;
+        }
+        HoverMoveTarget(button, new MoveTarget(path, 0), e);
     }
-    private void Move_SidebarDrop(object sender, DragEventArgs e) => FinishMove((string)((Button)sender).Tag, e);
+
+    private void Move_SidebarDrop(object sender, DragEventArgs e)
+    {
+        string? path = MovePath((Button)sender);
+        if (!string.IsNullOrEmpty(path)) FinishMove(path, e);
+        else { e.Handled = true; e.Effects = DragDropEffects.None; }
+    }
+
     private bool CanMoveTo(string path, DragEventArgs e)
     {
         if (!e.Data.GetDataPresent(QuickMoveFormat) || path is "Home" or "This PC") return false;
@@ -90,11 +109,27 @@ public partial class MainWindow
 
     }
     // A timer opens the next panel even when the pointer stops moving.
-    private void Move_HoverTick(object? sender, EventArgs e)
+    private async void Move_HoverTick(object? sender, EventArgs e)
     {
         hoverTimer.Stop();
         if (pendingAnchor != null && pendingTarget != null && movePanels.Count == pendingTarget.Level)
-            OpenMovePanel(pendingAnchor, pendingTarget);
+        {
+            var target = pendingTarget;
+            var anchor = pendingAnchor;
+            List<FileItem> children;
+            try
+            {
+                children = await Task.Run(() => FileSystemReader.ReadFolder(target.Path)
+                    .OrderByDescending(item => item.IsFolder).ThenBy(item => item.Name).ToList());
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                if (ReferenceEquals(target, pendingTarget)) Feedback.Text = ex.Message;
+                return;
+            }
+            if (ReferenceEquals(target, pendingTarget) && movePanels.Count == target.Level && anchor.IsLoaded)
+                OpenMovePanel(anchor, target, children);
+        }
     }
     private void Move_TargetLeave(object sender, DragEventArgs e)
     {
@@ -104,22 +139,21 @@ public partial class MainWindow
             pendingAnchor = null; pendingTarget = null; hoverPath = null;
         }
     }
-    private void OpenMovePanel(FrameworkElement anchor, MoveTarget target)
+    private void OpenMovePanel(FrameworkElement anchor, MoveTarget target, List<FileItem> children)
     {
         var contents = new StackPanel();
         contents.Children.Add(new TextBlock { Text = target.Path, Margin = new Thickness(6) });
         contents.Children.Add(new Separator());
-        var children = samples.Where(item => item.Parent == target.Path).OrderByDescending(item => item.Folder).ThenBy(item => item.Name).ToList();
         foreach (var item in children)
         {
-            var row = new Button { Content = item.Name + (item.Folder ? "   >" : ""), Padding = new Thickness(6), HorizontalContentAlignment = HorizontalAlignment.Left, AllowDrop = true };
+            var row = new Button { Content = item.Name + (item.IsFolder ? "   >" : ""), Padding = new Thickness(6), HorizontalContentAlignment = HorizontalAlignment.Left, AllowDrop = true };
             row.DragOver += (_, e) =>
             {
-                if (item.Folder) HoverMoveTarget(row, new MoveTarget(item.Path, target.Level + 1), e);
+                if (item.IsFolder) HoverMoveTarget(row, new MoveTarget(item.FullPath, target.Level + 1), e);
                 else { hoverTimer.Stop(); e.Effects = DragDropEffects.None; e.Handled = true; CloseMovePanels(target.Level + 1); hoverPath = null; }
             };
             row.DragLeave += Move_TargetLeave;
-            row.Drop += (_, e) => { if (item.Folder) FinishMove(item.Path, e); else { e.Effects = DragDropEffects.None; e.Handled = true; } };
+            row.Drop += (_, e) => { if (item.IsFolder) FinishMove(item.FullPath, e); else { e.Effects = DragDropEffects.None; e.Handled = true; } };
             contents.Children.Add(row);
         }
         if (children.Count == 0) contents.Children.Add(new TextBlock { Text = "(Empty folder)", Margin = new Thickness(6) });

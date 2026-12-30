@@ -21,24 +21,6 @@ public partial class MainWindow : Window
     private string sortProperty = "Name";
     private ListSortDirection sortDirection = ListSortDirection.Ascending;
 
-    // -------------------- Example data --------------------
-    private readonly List<PreviewItem> samples =
-    [
-        new("Desktop", "C:\\", true), new("Downloads", "C:\\", true),
-        new("Documents", "C:\\", true), new("Pictures", "C:\\", true),
-        new("Music", "C:\\", true), new("Videos", "C:\\", true),
-        new("ExampleFolder1", "C:\\Documents", true, 322122547200L),
-        new("ExampleFolder2", "C:\\Documents", true,  314572800),
-        new("ExampleFolder3", "C:\\Documents\\ExampleFolder1", true, 104857600),
-        new("ExampleFolder4", "C:\\Documents\\ExampleFolder1", true, 104857600),
-        new("ExampleFile1.docx", "C:\\Documents\\ExampleFolder1", false, 102400, new DateTime(2026, 10, 20)),
-        new("ExampleFile2.docx", "C:\\Documents", false, 204800, new DateTime(2026, 10, 27)),
-        new("ExampleFile3.pdf", "C:\\Documents", false, 307200, new DateTime(2026, 10, 22)),
-        new("ExampleFile4.txt", "C:\\Documents", false, 409600, new DateTime(2026, 10, 25)),
-        new("ExampleFile5.png", "C:\\Documents", false, 512000, new DateTime(2026, 10, 24)),
-        new("ExampleFolder5", "D:\\", true), new("ExampleFolder6", "D:\\", true)
-    ];
-
     // -------------------- Startup and Page Switching --------------------
     public MainWindow()
     {
@@ -47,10 +29,6 @@ public partial class MainWindow : Window
         SidebarDrives.ItemsSource = availableDrives;
         Loaded += MainWindow_Loaded;
         detailsView = FileList.View as GridView;
-        RecentFolders.ItemsSource = samples.Where(x => x.Folder && x.Parent != "This PC").Skip(6).Take(5).ToList();
-        RecentFiles.ItemsSource = samples.Where(x => !x.Folder).Take(5).ToList();
-        PinnedLocations.Add(samples.First(x => x.Name == "ExampleFolder1"));
-        PinnedLocations.Add(samples.First(x => x.Name == "ExampleFolder5"));
         PinnedLocations.CollectionChanged += (_, _) => UpdateItemCount();
         ShowPage([]);
     }
@@ -101,7 +79,7 @@ public partial class MainWindow : Window
             }
             else
             {
-                items = samples.Where(item => item.Parent == destination.Path).ToList();
+                items = [];
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -271,11 +249,6 @@ public partial class MainWindow : Window
         {
             string? parent = Path.GetDirectoryName(currentPath);
             await NavigateAsync(parent is null ? new BrowseLocation("This PC") : new BrowseLocation(parent, true));
-        }
-        else
-        {
-            var folder = samples.FirstOrDefault(item => item.Folder && item.Path == currentPath);
-            if (folder is not null) await NavigateAsync(new BrowseLocation(folder.Parent));
         }
     }
 
@@ -513,12 +486,12 @@ public partial class MainWindow : Window
 
 // -------------------- Simple Display Model --------------------
 /// <summary>Stores the name, parent location and display properties of a file or folder.</summary>
-public record PreviewItem(string Name, string Parent, bool Folder, long? Bytes = 0, DateTime? ModifiedAt = null, string? FullPath = null)
+public record PreviewItem(string Name, string Parent, bool Folder, long? Bytes = null, DateTime? ModifiedAt = null, string? FullPath = null)
 {
     public string Path => FullPath ?? (Parent == "This PC" ? Name + "\\" : Parent.TrimEnd('\\') + "\\" + Name);
     public string Type => Folder ? "File folder" : System.IO.Path.GetExtension(Name) + " file";
-    public DateTime ModifiedDate => ModifiedAt ?? new DateTime(2026, 10, 27, 10, 30, 0);
-    public string Modified => ModifiedDate.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+    public DateTime? ModifiedDate => ModifiedAt;
+    public string Modified => ModifiedDate?.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "";
     public string SizeText => Folder ? "—" : SizeWithFolders;
 
     public string SizeWithFolders => Bytes is long bytes ? FormatSize(bytes) : "—";

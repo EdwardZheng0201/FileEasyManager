@@ -36,7 +36,9 @@ public partial class MainWindow
     private IEnumerable<PreviewItem> GetLocationMenuFolders(Button button)
     {
         if (button.CommandParameter is not string folderName)
-            return samples.Where(x => x.Path == button.Tag as string);
+            return button.DataContext is DriveDisplayItem drive
+                ? [new PreviewItem(drive.DisplayName, "This PC", true, FullPath: drive.RootPath)]
+                : [];
 
         string? path = KnownFolderPaths.GetPath(folderName);
         if (string.IsNullOrEmpty(path))
