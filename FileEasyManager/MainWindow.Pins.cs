@@ -35,16 +35,14 @@ public partial class MainWindow
     // -------------------- Context menu --------------------
     private IEnumerable<FileItem> GetLocationMenuFolders(Button button)
     {
-        if (button.CommandParameter is not string folderName)
-            return button.DataContext is DriveDisplayItem drive
-                ? [FileItem.FromFolder(drive.RootPath, drive.DisplayName)]
-                : [];
-
-        string? path = KnownFolderPaths.GetPath(folderName);
-        if (string.IsNullOrEmpty(path))
-            return [];
-
-        return [FileItem.FromFolder(path, folderName)];
+        if (ResolveButton(button)?.FolderPath is not string path) return [];
+        return button.CommandParameter switch
+        {
+            DriveDisplayItem drive => [FileItem.FromFolder(path, drive.DisplayName)],
+            string name => [FileItem.FromFolder(path, name)],
+            FileItem folder => [folder],
+            _ => []
+        };
     }
 
     private void PinMenu_Opened(object sender, RoutedEventArgs e)

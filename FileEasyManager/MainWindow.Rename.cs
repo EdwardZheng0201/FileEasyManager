@@ -137,7 +137,7 @@ public partial class MainWindow
             var entries = history.Reverse().ToArray();
             history.Clear();
             foreach (var entry in entries)
-                history.Push(entry.IsLocal ? entry with { Path = Updated(entry.Path) } : entry);
+                history.Push(entry.IsLocal ? LocationResolver.FromPath(Updated(entry.Path)) : entry);
         }
     }
 

@@ -20,7 +20,7 @@ public sealed record FileItem(
 
     public static FileItem FromFolder(string path, string label)
     {
-        string fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        string fullPath = BrowseLocation.NormalizePath(path);
         string name = Path.GetFileName(fullPath);
         return new FileItem(name.Length == 0 ? fullPath : name, fullPath, true, DisplayLabel: label);
     }

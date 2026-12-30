@@ -47,7 +47,7 @@
 <MenuItem Header="Close all programs..." Tag="ClosePrograms"/>
   </ContextMenu>
   <DataTemplate x:Key="PinnedTemplate">
-   <Button Tag="{Binding FullPath}" Click="Location_Click" ContextMenu="{StaticResource PinnedMenu}"
+   <Button CommandParameter="{Binding}" Click="Location_Click" ContextMenu="{StaticResource PinnedMenu}"
            ToolTip="{Binding FullPath}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4"
            AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop">
     <StackPanel Orientation="Horizontal">
@@ -295,7 +295,7 @@
       <Setter Property="BorderThickness" Value="0"/>
      </Style>
     </StackPanel.Resources>
-<Button Tag="Home" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" >
+<Button CommandParameter="Home" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" >
 <StackPanel Orientation="Horizontal">
 <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE80F;" Margin="0,0,8,0"/>
 <TextBlock Text="Home"/>
@@ -341,7 +341,7 @@
     <TextBlock Text="Pinned Locations" Margin="0,8,0,4"/>
     <ItemsControl ItemsSource="{Binding PinnedLocations, ElementName=MainWindowRoot}" ItemTemplate="{StaticResource PinnedTemplate}"/>
     <Separator Margin="0,4,0,8"/><Separator Margin="0,12,0,12"/>
-<Button Tag="This PC" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" >
+<Button CommandParameter="This PC" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" >
 <StackPanel Orientation="Horizontal">
 <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7F4;" Margin="0,0,8,0"/>
 <TextBlock Text="This PC"/>
@@ -350,7 +350,7 @@
 <ItemsControl x:Name="SidebarDrives">
  <ItemsControl.ItemTemplate>
   <DataTemplate>
-   <Button Tag="{Binding RootPath}" Click="Drive_Click" AllowDrop="True"
+   <Button CommandParameter="{Binding}" Click="Location_Click" AllowDrop="True"
            DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop"
            ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left"
            Padding="6" Margin="0,0,4,4">
@@ -422,7 +422,7 @@
  <ItemsControl.ItemTemplate>
   <DataTemplate>
    <StackPanel Margin="0,0,24,0">
-    <Button Tag="{Binding RootPath}" Click="Drive_Click" AllowDrop="True"
+    <Button CommandParameter="{Binding}" Click="Location_Click" AllowDrop="True"
             DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop"
             ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left"
             Padding="6" Margin="0,0,4,4">

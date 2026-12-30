@@ -31,7 +31,7 @@ public partial class MainWindow
         string command = AddressBox.Text.Trim();
         if (command.Length == 0) return;
 
-        string location = currentPath is "Home" or "This PC"
+        string location = !currentLocation.IsLocal
             ? "C:\\"
             : currentPath;
 

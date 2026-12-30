@@ -53,7 +53,7 @@ public partial class MainWindow
     }
     // -------------------- Sidebar Drag Targets --------------------
     private static string? MovePath(Button button) =>
-        button.CommandParameter is string name ? KnownFolderPaths.GetPath(name) : button.Tag as string;
+        ResolveButton(button)?.FolderPath;
 
     private void Move_SidebarOver(object sender, DragEventArgs e)
     {
@@ -63,6 +63,10 @@ public partial class MainWindow
         {
             e.Handled = true;
             e.Effects = DragDropEffects.None;
+            hoverTimer.Stop();
+            pendingAnchor = null;
+            pendingTarget = null;
+            hoverPath = null;
             CloseMovePanels(0);
             return;
         }
@@ -78,7 +82,7 @@ public partial class MainWindow
 
     private bool CanMoveTo(string path, DragEventArgs e)
     {
-        if (!e.Data.GetDataPresent(QuickMoveFormat) || path is "Home" or "This PC") return false;
+        if (!e.Data.GetDataPresent(QuickMoveFormat)) return false;
         var items = (FileItem[])e.Data.GetData(QuickMoveFormat);
         return items.All(item => item.ParentPath != path && (!item.IsFolder ||
             (!path.Equals(item.FullPath, StringComparison.OrdinalIgnoreCase) &&
@@ -93,7 +97,6 @@ public partial class MainWindow
         e.Effects = valid ? DragDropEffects.Move : DragDropEffects.None;
         if (!e.Data.GetDataPresent(QuickMoveFormat)) return;
         // Browsing a folder remains possible even when dropping into it is invalid.
-        if (target.Path is "Home" or "This PC") { CloseMovePanels(0); hoverPath = null; return; }
         string key = target.Level + ":" + target.Path;
         if (hoverPath != key)
         {

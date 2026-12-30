@@ -82,7 +82,7 @@ public sealed class ShellIcon : Image
         var dispatcher = await worker;
         return await dispatcher.InvokeAsync(() =>
         {
-            if (known != null) path = KnownFolderPaths.GetPath(known);
+            if (known != null) path = LocationResolver.FromShortcut(known)?.FolderPath;
             if (!string.IsNullOrEmpty(path))
             {
                 try

@@ -12,8 +12,7 @@ namespace FileEasyManager;
 public partial class MainWindow : Window
 {
     // -------------------- Navigation State --------------------
-    private readonly record struct BrowseLocation(string Path, bool IsLocal = false);
-    private BrowseLocation currentLocation = new("Home");
+    private BrowseLocation currentLocation = BrowseLocation.Home;
     private string currentPath => currentLocation.Path;
     private readonly Stack<BrowseLocation> back = new();
     private readonly Stack<BrowseLocation> forward = new();
@@ -36,7 +35,7 @@ public partial class MainWindow : Window
     {
         return LoadLocationAsync(destination, loaded =>
         {
-            if (loaded.IsLocal == currentLocation.IsLocal &&
+            if (loaded.Kind == currentLocation.Kind &&
                 string.Equals(loaded.Path, currentPath, StringComparison.OrdinalIgnoreCase)) return;
 
             back.Push(currentLocation);
@@ -54,11 +53,10 @@ public partial class MainWindow : Window
         {
             if (destination.IsLocal)
             {
-                destination = new BrowseLocation(Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination.Path)), true);
                 Feedback.Text = "Loading " + destination.Path + "...";
                 items = await Task.Run(() => FileSystemReader.ReadFolder(destination.Path));
             }
-            else if (destination.Path == "This PC")
+            else if (destination.Kind == LocationKind.ThisPC)
             {
                 await RefreshDrivesAsync(showErrorDialog: true);
                 items = availableDrives
@@ -90,7 +88,7 @@ public partial class MainWindow : Window
 
     private void ShowPage(List<FileItem> items)
     {
-        bool home = currentPath == "Home";
+        bool home = currentLocation.Kind == LocationKind.Home;
         HomeView.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
         FolderView.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
         FileToolbar.Visibility = Visibility.Visible;
@@ -101,7 +99,7 @@ public partial class MainWindow : Window
         EmptyLabel.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         BackButton.IsEnabled = back.Count > 0;
         ForwardButton.IsEnabled = forward.Count > 0;
-        UpButton.IsEnabled = currentPath is not "Home" and not "This PC";
+        UpButton.IsEnabled = currentLocation.IsLocal;
         ApplySort();
         UpdateSelection();
     }
@@ -179,34 +177,30 @@ public partial class MainWindow : Window
         return $"{bytes / gigabyte:0.##} GB";
     }
 
-    private async void Drive_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string path })
-            await NavigateAsync(new BrowseLocation(path, IsLocal: true));
-    }
     // -------------------- Navigation Buttons and Address Bar --------------------
 
     private async void Location_Click(object sender, RoutedEventArgs e) =>
         await OpenLocationAsync((Button)sender);
 
+    private static BrowseLocation? ResolveButton(Button button) => button.CommandParameter switch
+    {
+        string shortcut => LocationResolver.FromShortcut(shortcut),
+        DriveDisplayItem drive => LocationResolver.FromPath(drive.RootPath),
+        FileItem { IsFolder: true } folder => LocationResolver.FromPath(folder.FullPath),
+        _ => null
+    };
+
     private async Task OpenLocationAsync(Button button)
     {
-        if (button.CommandParameter is string folderName)
+        var location = ResolveButton(button);
+        if (location == null)
         {
-            string? path = KnownFolderPaths.GetPath(folderName);
-            if (string.IsNullOrEmpty(path))
-            {
-                MessageBox.Show(this, $"The {folderName} folder is unavailable.",
-                    "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
-            }
-
-            await NavigateAsync(new BrowseLocation(path, IsLocal: true));
+            ++browseRequest;
+            MessageBox.Show(this, $"The {button.CommandParameter} folder is unavailable.",
+                "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
-
-        await NavigateAsync(new BrowseLocation((string)button.Tag,
-            button.DataContext is DriveDisplayItem or FileItem));
+        await NavigateAsync(location);
     }
 
     private async void Back_Click(object sender, RoutedEventArgs e)
@@ -233,16 +227,13 @@ public partial class MainWindow : Window
 
     private async void Up_Click(object sender, RoutedEventArgs e)
     {
-        if (currentLocation.IsLocal)
-        {
-            string? parent = Path.GetDirectoryName(currentPath);
-            await NavigateAsync(parent is null ? new BrowseLocation("This PC") : new BrowseLocation(parent, true));
-        }
+        if (LocationResolver.ParentOf(currentLocation) is { } parent)
+            await NavigateAsync(parent);
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e)
     {
-        if (currentPath == "Home")
+        if (currentLocation.Kind == LocationKind.Home)
         {
             await RefreshDrivesAsync(showErrorDialog: true);
             return;
@@ -259,24 +250,21 @@ public partial class MainWindow : Window
         string input = AddressBox.Text.Trim();
         if (input.Length == 0) return;
 
-        if (input.Equals("Home", StringComparison.OrdinalIgnoreCase))
-            await NavigateAsync(new BrowseLocation("Home"));
-        else if (input.Equals("This PC", StringComparison.OrdinalIgnoreCase))
-            await NavigateAsync(new BrowseLocation("This PC"));
-        else if (input.StartsWith('\\') || input.StartsWith('/') || (input.Length >= 2 && input[1] == ':'))
+        BrowseLocation? destination;
+        try
         {
-            if (input.Length == 2 && input[1] == ':') input += '\\';
-
-            if (!Path.IsPathFullyQualified(input))
-            {
-                ++browseRequest;
-                AddressBox.Text = currentPath;
-                Feedback.Text = "Enter a full folder path.";
-                return;
-            }
-
-            await NavigateAsync(new BrowseLocation(input, true));
+            destination = LocationResolver.FromAddress(input);
         }
+        catch (Exception ex) when (ex is ArgumentException or IOException or NotSupportedException)
+        {
+            ++browseRequest;
+            AddressBox.Text = currentPath;
+            Feedback.Text = ex.Message;
+            return;
+        }
+
+        if (destination != null)
+            await NavigateAsync(destination);
         else
         {
             ++browseRequest;
@@ -288,7 +276,7 @@ public partial class MainWindow : Window
     private void Selection_Changed(object sender, SelectionChangedEventArgs e) => UpdateSelection();
     private void HomeSelection_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (currentPath == "Home") UpdateItemCount();
+        if (currentLocation.Kind == LocationKind.Home) UpdateItemCount();
     }
 
     private void UpdateSelection()
@@ -304,7 +292,7 @@ public partial class MainWindow : Window
         int itemCount;
         int selectedCount;
 
-        if (currentPath == "Home")
+        if (currentLocation.Kind == LocationKind.Home)
         {
             itemCount = HomeQuickAccess.Children.Count + PinnedLocations.Count + HomeDrives.Items.Count
                 + RecentFolders.Items.Count + RecentFiles.Items.Count;
@@ -323,7 +311,7 @@ public partial class MainWindow : Window
     private async Task OpenItemAsync(FileItem? item)
     {
         if (item == null) return;
-        if (item.IsFolder) await NavigateAsync(new BrowseLocation(item.FullPath, true));
+        if (item.IsFolder) await NavigateAsync(LocationResolver.FromPath(item.FullPath));
         else Preview("Open " + item.Name);
     }
     private void Files_DoubleClick(object sender, MouseButtonEventArgs e) => Recent_DoubleClick(sender, e);
