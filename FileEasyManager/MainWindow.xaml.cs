@@ -61,7 +61,8 @@ public partial class MainWindow : Window
         {
             return;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException)
         {
             if (request.Version != navigation.Version) return;
             navigation.CancelPending();
@@ -190,7 +191,11 @@ public partial class MainWindow : Window
     {
         OpenButton.IsEnabled = FileList.SelectedItems.Count == 1;
         RenameButton.IsEnabled = CanRename;
-        CopyButton.IsEnabled = CutButton.IsEnabled = MoveButton.IsEnabled = DeleteButton.IsEnabled = FileList.SelectedItems.Count > 0;
+        bool hasSelection = FileList.SelectedItems.Count > 0;
+        CopyButton.IsEnabled = hasSelection;
+        CutButton.IsEnabled = hasSelection;
+        MoveButton.IsEnabled = hasSelection;
+        DeleteButton.IsEnabled = hasSelection;
         UpdateItemCount();
     }
 
@@ -227,7 +232,8 @@ public partial class MainWindow : Window
     {
         var list = (ListView)sender;
         if (Keyboard.FocusedElement is TextBox editor && list.IsAncestorOf(editor)) return;
-        if (ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) is ListViewItem { DataContext: FileItem item })
+        var row = ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject);
+        if (row is ListViewItem { DataContext: FileItem item })
             await OpenItemAsync(item);
     }
     private async void FileMenu_Opening(object sender, ContextMenuEventArgs e)
@@ -309,9 +315,18 @@ public partial class MainWindow : Window
     private void Sort_Click(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not GridViewColumnHeader header || header.Column == null) return;
-        string property = header.Column.Header.ToString() switch { "Type" => "Extension", "Date modified" => "ModifiedAt", "Size" => "SizeBytes", _ => nameof(FileItem.DisplayName) };
-        sortDirection = property == sortProperty && sortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
-        sortProperty = property; ApplySort();
+        string property = header.Column.Header.ToString() switch
+        {
+            "Type" => nameof(FileItem.Extension),
+            "Date modified" => nameof(FileItem.ModifiedAt),
+            "Size" => nameof(FileItem.SizeBytes),
+            _ => nameof(FileItem.DisplayName)
+        };
+        sortDirection = property == sortProperty && sortDirection == ListSortDirection.Ascending
+            ? ListSortDirection.Descending
+            : ListSortDirection.Ascending;
+        sortProperty = property;
+        ApplySort();
     }
     /// <summary>Sorts folders before files, then applies the selected property and direction.</summary>
     private void ApplySort()
@@ -323,13 +338,21 @@ public partial class MainWindow : Window
             view.SortDescriptions.Add(new SortDescription(nameof(FileItem.IsFolder), ListSortDirection.Descending));
             view.SortDescriptions.Add(new SortDescription(sortProperty, sortDirection));
         }
-        string label = sortProperty switch { "DisplayName" => "Name", "Extension" => "Type", "ModifiedAt" => "Date modified", "SizeBytes" => "Size", _ => sortProperty };
+        string label = sortProperty switch
+        {
+            nameof(FileItem.DisplayName) => "Name",
+            nameof(FileItem.Extension) => "Type",
+            nameof(FileItem.ModifiedAt) => "Date modified",
+            nameof(FileItem.SizeBytes) => "Size",
+            _ => sortProperty
+        };
         SortLabel.Text = $"{label} {(sortDirection == ListSortDirection.Ascending ? "↑" : "↓")}";
         UpdateSortChecks();
     }
 
     // -------------------- UI Action Previews - No File Operations --------------------
-    private void Preview(string action) => MessageBox.Show(this, action + " is not implemented in this example.", "FileEasyManager");
+    private void Preview(string action) =>
+        MessageBox.Show(this, action + " is not implemented in this example.", "FileEasyManager");
     private async void Action_Click(object sender, RoutedEventArgs e)
     {
         string action = (string)((Button)sender).Tag;
