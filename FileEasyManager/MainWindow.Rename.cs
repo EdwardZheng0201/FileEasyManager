@@ -12,7 +12,7 @@ namespace FileEasyManager;
 public partial class MainWindow
 {
     private bool CanRename => currentLocation.IsLocal && FileList.SelectedItems.Count == 1
-        && FileList.SelectedItem is PreviewItem { FullPath: not null };
+        && FileList.SelectedItem is FileItem { ParentPath: not null };
 
     private static Border? FindNameCell(DependencyObject parent)
     {
@@ -27,7 +27,7 @@ public partial class MainWindow
 
     private void BeginRename()
     {
-        if (!CanRename || FileList.SelectedItem is not PreviewItem item) return;
+        if (!CanRename || FileList.SelectedItem is not FileItem item) return;
         FileList.ScrollIntoView(item);
         FileList.UpdateLayout();
         var row = FileList.ItemContainerGenerator.ContainerFromItem(item);
@@ -62,13 +62,13 @@ public partial class MainWindow
             string name = editor.Text;
             EndEdit();
             FileList.Focus();
-            if (e.Key == Key.Enter && name != item.Name && currentLocation.IsLocal && currentPath == item.Parent)
+            if (e.Key == Key.Enter && name != item.Name && currentLocation.IsLocal && currentPath == item.ParentPath)
                 await RenameAsync(item, name);
         };
 
         cell.Child = editor;
         editor.Focus();
-        int stem = item.Folder ? item.Name.Length : Path.GetFileNameWithoutExtension(item.Name).Length;
+        int stem = item.IsFolder ? item.Name.Length : Path.GetFileNameWithoutExtension(item.Name).Length;
         editor.Select(0, stem > 0 ? stem : item.Name.Length);
     }
 
@@ -82,7 +82,7 @@ public partial class MainWindow
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
-    private async Task RenameAsync(PreviewItem item, string name)
+    private async Task RenameAsync(FileItem item, string name)
     {
         if (!ValidName(name))
         {
@@ -91,8 +91,9 @@ public partial class MainWindow
             return;
         }
 
-        string destination = Path.Combine(item.Parent, name);
-        if (!MoveFileW(item.Path, destination))
+        if (item.ParentPath is not string parent) return;
+        string destination = Path.Combine(parent, name);
+        if (!MoveFileW(item.FullPath, destination))
         {
             var error = new Win32Exception(Marshal.GetLastWin32Error());
             string reason = error.NativeErrorCode is 80 or 183
@@ -102,11 +103,11 @@ public partial class MainWindow
             return;
         }
 
-        if (item.Folder) UpdateFolderPaths(item.Path, destination);
+        if (item.IsFolder) UpdateFolderPaths(item.FullPath, destination);
         await LoadLocationAsync(currentLocation);
-        if (currentPath != item.Parent) return;
+        if (currentPath != item.ParentPath) return;
 
-        var renamed = FileList.Items.Cast<PreviewItem>().FirstOrDefault(entry => entry.FullPath == destination);
+        var renamed = FileList.Items.Cast<FileItem>().FirstOrDefault(entry => entry.FullPath == destination);
         if (renamed == null) return;
         FileList.SelectedItem = renamed;
         FileList.ScrollIntoView(renamed);
@@ -122,13 +123,11 @@ public partial class MainWindow
         for (int i = 0; i < PinnedLocations.Count; i++)
         {
             var pin = PinnedLocations[i];
-            if (pin.FullPath == null) continue;
             string path = Updated(pin.FullPath);
             if (path == pin.FullPath) continue;
             PinnedLocations[i] = pin with
             {
                 Name = Path.GetFileName(path),
-                Parent = Path.GetDirectoryName(path) ?? "",
                 FullPath = path
             };
         }

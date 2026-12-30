@@ -43,8 +43,11 @@ public partial class MainWindow
         {
             var menuItem = (MenuItem)e.OriginalSource;
 
-            SizeColumn.DisplayMemberBinding = new Binding(
-                menuItem.IsChecked ? "SizeWithFolders" : "SizeText");
+            SizeColumn.DisplayMemberBinding = new Binding
+            {
+                Converter = (FileItemFormatter)FindResource("FileItemFormatter"),
+                ConverterParameter = menuItem.IsChecked ? "SizeWithFolders" : "Size"
+            };
 
             return;
         }

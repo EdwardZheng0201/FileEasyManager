@@ -33,11 +33,11 @@ public sealed class ShellIcon : Image
         if (!IsLoaded || double.IsNaN(Width)) return;
         int version = ++request;
         Source = null;
-        var item = DataContext as PreviewItem;
+        var item = DataContext as FileItem;
         string? known = Tag as string;
         string? path = DataContext is DriveDisplayItem drive ? drive.RootPath : item?.FullPath;
-        bool folder = known != null || item?.Folder == true || DataContext is DriveDisplayItem;
-        string extension = Path.GetExtension(item?.Name ?? "").ToLowerInvariant();
+        bool folder = known != null || item?.IsFolder == true || DataContext is DriveDisplayItem;
+        string extension = item?.Extension.ToLowerInvariant() ?? "";
         bool individual = folder || extension is ".exe" or ".lnk" or ".ico" or ".url" or ".scr" or ".cpl";
         int size = (int)Math.Ceiling(Width * VisualTreeHelper.GetDpi(this).DpiScaleX);
         string key = known != null ? "known:" + known :

@@ -7,12 +7,13 @@
  Background="White" WindowStartupLocation="CenterScreen">
  <!-- ============================== Main Window Layout ============================== -->
  <Window.Resources>
+  <local:FileItemFormatter x:Key="FileItemFormatter"/>
   <!-- Gong drag preview template. -->
   <DataTemplate x:Key="DragPreviewTemplate">
    <Border Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}" BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}" BorderThickness="1" Padding="6">
     <StackPanel Orientation="Horizontal">
      <local:ShellIcon Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
-     <TextBlock Text="{Binding Name}"/>
+     <TextBlock Text="{Binding DisplayName}"/>
     </StackPanel>
    </Border>
   </DataTemplate>
@@ -46,21 +47,21 @@
 <MenuItem Header="Close all programs..." Tag="ClosePrograms"/>
   </ContextMenu>
   <DataTemplate x:Key="PinnedTemplate">
-   <Button Tag="{Binding Path}" Click="Location_Click" ContextMenu="{StaticResource PinnedMenu}"
-           ToolTip="{Binding Path}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4"
+   <Button Tag="{Binding FullPath}" Click="Location_Click" ContextMenu="{StaticResource PinnedMenu}"
+           ToolTip="{Binding FullPath}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4"
            AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop">
     <StackPanel Orientation="Horizontal">
      <local:ShellIcon Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
-     <TextBlock Text="{Binding Name}"/>
+     <TextBlock Text="{Binding DisplayName}"/>
     </StackPanel>
    </Button>
   </DataTemplate>
   <!-- ================= Sort and View Menus ================= -->
   <ContextMenu x:Key="SortOptions" x:Shared="False" MenuItem.Click="SortMenu_Click">
-   <MenuItem Header="Name" Tag="Name" IsCheckable="True"/>
-   <MenuItem Header="Date modified" Tag="ModifiedDate" IsCheckable="True"/>
-   <MenuItem Header="Type" Tag="Type" IsCheckable="True"/>
-   <MenuItem Header="Size" Tag="Bytes" IsCheckable="True"/>
+   <MenuItem Header="Name" Tag="DisplayName" IsCheckable="True"/>
+   <MenuItem Header="Date modified" Tag="ModifiedAt" IsCheckable="True"/>
+   <MenuItem Header="Type" Tag="Extension" IsCheckable="True"/>
+   <MenuItem Header="Size" Tag="SizeBytes" IsCheckable="True"/>
    <Separator/>
    <MenuItem Header="Ascending" Tag="Ascending" IsCheckable="True"/>
    <MenuItem Header="Descending" Tag="Descending" IsCheckable="True"/>
@@ -83,14 +84,14 @@
    <WrapPanel Orientation="Vertical" Height="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=ScrollContentPresenter}}"/>
   </ItemsPanelTemplate>
   <DataTemplate x:Key="SmallTemplate">
-   <StackPanel Orientation="Horizontal" Width="190" Height="24" ToolTip="{Binding Path}">
+   <StackPanel Orientation="Horizontal" Width="190" Height="24" ToolTip="{Binding FullPath}">
     <local:ShellIcon Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
-    <Border x:Name="NameCell"><TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Width="165"/></Border>
+    <Border x:Name="NameCell"><TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Width="165"/></Border>
    </StackPanel>
   </DataTemplate>
-  <DataTemplate x:Key="MediumTemplate"><StackPanel Width="110" Height="78" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="32" Height="32" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
-  <DataTemplate x:Key="LargeTemplate"><StackPanel Width="130" Height="100" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="48" Height="48" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
-  <DataTemplate x:Key="ExtraLargeTemplate"><StackPanel Width="150" Height="140" ToolTip="{Binding Path}" Margin="4"><local:ShellIcon Width="80" Height="80" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding Name}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
+  <DataTemplate x:Key="MediumTemplate"><StackPanel Width="110" Height="78" ToolTip="{Binding FullPath}" Margin="4"><local:ShellIcon Width="32" Height="32" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding DisplayName}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
+  <DataTemplate x:Key="LargeTemplate"><StackPanel Width="130" Height="100" ToolTip="{Binding FullPath}" Margin="4"><local:ShellIcon Width="48" Height="48" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding DisplayName}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
+  <DataTemplate x:Key="ExtraLargeTemplate"><StackPanel Width="150" Height="140" ToolTip="{Binding FullPath}" Margin="4"><local:ShellIcon Width="80" Height="80" Margin="0,4,0,8" VerticalAlignment="Center"/><Border x:Name="NameCell"><TextBlock Text="{Binding DisplayName}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36"/></Border></StackPanel></DataTemplate>
  </Window.Resources>
  <DockPanel Margin="8">
   <!-- ============================== Bottom - Status Bar ============================== -->
@@ -448,9 +449,9 @@
 <ListView x:Name="RecentFolders" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
 <ListView.View>
 <GridView>
-<GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding Name}"/>
-<GridViewColumn Header="Path" Width="125" DisplayMemberBinding="{Binding Path}"/>
-<GridViewColumn Header="Date modified" Width="145" DisplayMemberBinding="{Binding Modified}"/>
+<GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding DisplayName}"/>
+<GridViewColumn Header="Path" Width="125" DisplayMemberBinding="{Binding FullPath}"/>
+<GridViewColumn Header="Date modified" Width="145" DisplayMemberBinding="{Binding Converter={StaticResource FileItemFormatter}, ConverterParameter=Modified}"/>
 </GridView>
 </ListView.View>
 </ListView>
@@ -461,9 +462,9 @@
 <ListView x:Name="RecentFiles" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
 <ListView.View>
 <GridView>
-<GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding Name}"/>
-<GridViewColumn Header="Path" Width="125" DisplayMemberBinding="{Binding Path}"/>
-<GridViewColumn Header="Date modified" Width="145" DisplayMemberBinding="{Binding Modified}"/>
+<GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding DisplayName}"/>
+<GridViewColumn Header="Path" Width="125" DisplayMemberBinding="{Binding FullPath}"/>
+<GridViewColumn Header="Date modified" Width="145" DisplayMemberBinding="{Binding Converter={StaticResource FileItemFormatter}, ConverterParameter=Modified}"/>
 </GridView>
 </ListView.View>
 </ListView>
@@ -486,14 +487,14 @@
 <DataTemplate>
 <StackPanel Orientation="Horizontal">
 <local:ShellIcon Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center"/>
-<Border x:Name="NameCell"><TextBlock Text="{Binding Name}" VerticalAlignment="Center"/></Border>
+<Border x:Name="NameCell"><TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"/></Border>
 </StackPanel>
 </DataTemplate>
 </GridViewColumn.CellTemplate>
 </GridViewColumn>
-       <GridViewColumn Header="Type" Width="145" DisplayMemberBinding="{Binding Type}"/>
-       <GridViewColumn Header="Date modified" Width="165" DisplayMemberBinding="{Binding Modified}"/>
-       <GridViewColumn x:Name="SizeColumn" Header="Size" Width="100" DisplayMemberBinding="{Binding SizeText}"/>
+       <GridViewColumn Header="Type" Width="145" DisplayMemberBinding="{Binding Converter={StaticResource FileItemFormatter}, ConverterParameter=Type}"/>
+       <GridViewColumn Header="Date modified" Width="165" DisplayMemberBinding="{Binding Converter={StaticResource FileItemFormatter}, ConverterParameter=Modified}"/>
+       <GridViewColumn x:Name="SizeColumn" Header="Size" Width="100" DisplayMemberBinding="{Binding Converter={StaticResource FileItemFormatter}, ConverterParameter=Size}"/>
       </GridView>
 </ListView.View>
      </ListView>

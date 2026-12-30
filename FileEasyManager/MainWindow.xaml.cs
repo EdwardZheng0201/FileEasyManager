@@ -18,7 +18,7 @@ public partial class MainWindow : Window
     private readonly Stack<BrowseLocation> back = new();
     private readonly Stack<BrowseLocation> forward = new();
     private int browseRequest;
-    private string sortProperty = "Name";
+    private string sortProperty = nameof(FileItem.DisplayName);
     private ListSortDirection sortDirection = ListSortDirection.Ascending;
 
     // -------------------- Startup and Page Switching --------------------
@@ -48,7 +48,7 @@ public partial class MainWindow : Window
     private async Task LoadLocationAsync(BrowseLocation destination, Action<BrowseLocation>? updateHistory = null)
     {
         int request = ++browseRequest;
-        List<PreviewItem> items;
+        List<FileItem> items;
 
         try
         {
@@ -56,25 +56,13 @@ public partial class MainWindow : Window
             {
                 destination = new BrowseLocation(Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination.Path)), true);
                 Feedback.Text = "Loading " + destination.Path + "...";
-                items = await Task.Run(() => FileSystemReader.ReadFolder(destination.Path)
-                    .Select(item => new PreviewItem(
-                        item.Name,
-                        destination.Path,
-                        item.IsFolder,
-                        item.SizeBytes,
-                        item.ModifiedAt,
-                        item.FullPath))
-                    .ToList());
+                items = await Task.Run(() => FileSystemReader.ReadFolder(destination.Path));
             }
             else if (destination.Path == "This PC")
             {
                 await RefreshDrivesAsync(showErrorDialog: true);
                 items = availableDrives
-                    .Select(drive => new PreviewItem(
-                        drive.DisplayName,
-                        "This PC",
-                        true,
-                        FullPath: drive.RootPath))
+                    .Select(drive => FileItem.FromFolder(drive.RootPath, drive.DisplayName))
                     .ToList();
             }
             else
@@ -100,7 +88,7 @@ public partial class MainWindow : Window
         ShowPage(items);
     }
 
-    private void ShowPage(List<PreviewItem> items)
+    private void ShowPage(List<FileItem> items)
     {
         bool home = currentPath == "Home";
         HomeView.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
@@ -218,7 +206,7 @@ public partial class MainWindow : Window
         }
 
         await NavigateAsync(new BrowseLocation((string)button.Tag,
-            button.DataContext is DriveDisplayItem or PreviewItem { FullPath: not null }));
+            button.DataContext is DriveDisplayItem or FileItem));
     }
 
     private async void Back_Click(object sender, RoutedEventArgs e)
@@ -332,10 +320,10 @@ public partial class MainWindow : Window
         if (selectedCount > 0)
             ItemCount.Text += $" | Selected {selectedCount} {(selectedCount == 1 ? "item" : "items")}";
     }
-    private async Task OpenItemAsync(PreviewItem? item)
+    private async Task OpenItemAsync(FileItem? item)
     {
         if (item == null) return;
-        if (item.Folder) await NavigateAsync(new BrowseLocation(item.Path, item.FullPath is not null));
+        if (item.IsFolder) await NavigateAsync(new BrowseLocation(item.FullPath, true));
         else Preview("Open " + item.Name);
     }
     private void Files_DoubleClick(object sender, MouseButtonEventArgs e) => Recent_DoubleClick(sender, e);
@@ -343,14 +331,14 @@ public partial class MainWindow : Window
     {
         var list = (ListView)sender;
         if (Keyboard.FocusedElement is TextBox editor && list.IsAncestorOf(editor)) return;
-        if (ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) is ListViewItem { DataContext: PreviewItem item })
+        if (ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) is ListViewItem { DataContext: FileItem item })
             await OpenItemAsync(item);
     }
     private async void FileMenu_Opening(object sender, ContextMenuEventArgs e)
     {
         var list = (ListView)sender;
         if (e.Source is TextBox) return;
-        var items = list.SelectedItems.Cast<PreviewItem>().ToArray();
+        var items = list.SelectedItems.Cast<FileItem>().ToArray();
         if (items.Length == 0)
         {
             e.Handled = true;
@@ -359,7 +347,6 @@ public partial class MainWindow : Window
             background.IsOpen = true;
             return;
         }
-        if (items.Any(item => item.FullPath == null)) return;
 
         e.Handled = true;
         var point = list.PointToScreen(Mouse.GetPosition(list));
@@ -367,9 +354,9 @@ public partial class MainWindow : Window
             list.ItemContainerGenerator.ContainerFromItem(items[0]) is ListViewItem row)
             point = row.PointToScreen(new Point(8, row.ActualHeight));
 
-        var paths = items.Select(item => item.Path).ToArray();
-        bool folders = items.All(item => item.Folder);
-        bool pinned = paths.All(path => PinnedLocations.Any(pin => pin.Path == path));
+        var paths = items.Select(item => item.FullPath).ToArray();
+        bool folders = items.All(item => item.IsFolder);
+        bool pinned = paths.All(path => PinnedLocations.Any(pin => pin.FullPath == path));
         var location = currentLocation;
         int request = browseRequest;
         try
@@ -384,7 +371,7 @@ public partial class MainWindow : Window
                     PinFolders(items);
                     break;
                 case ShellContextMenu.Command.Unpin:
-                    foreach (var pin in PinnedLocations.Where(pin => paths.Contains(pin.Path)).ToList())
+                    foreach (var pin in PinnedLocations.Where(pin => paths.Contains(pin.FullPath)).ToList())
                         PinnedLocations.Remove(pin);
                     break;
                 case ShellContextMenu.Command.ClosePrograms:
@@ -392,8 +379,8 @@ public partial class MainWindow : Window
                     break;
                 case ShellContextMenu.Command.QuickMove:
                     var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Quick Move (preview)" };
-                    foreach (var pin in PinnedLocations.Where(pin => pin.FullPath != null))
-                        picker.CustomPlaces.Add(new Microsoft.Win32.FileDialogCustomPlace(pin.Path));
+                    foreach (var pin in PinnedLocations)
+                        picker.CustomPlaces.Add(new Microsoft.Win32.FileDialogCustomPlace(pin.FullPath));
                     if (picker.ShowDialog(this) == true)
                         MessageBox.Show(this, $"Preview only. Move {items.Length} item(s) to {picker.FolderName}", "Quick Move");
                     break;
@@ -426,7 +413,7 @@ public partial class MainWindow : Window
     private void Sort_Click(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not GridViewColumnHeader header || header.Column == null) return;
-        string property = header.Column.Header.ToString() switch { "Type" => "Type", "Date modified" => "ModifiedDate", "Size" => "Bytes", _ => "Name" };
+        string property = header.Column.Header.ToString() switch { "Type" => "Extension", "Date modified" => "ModifiedAt", "Size" => "SizeBytes", _ => nameof(FileItem.DisplayName) };
         sortDirection = property == sortProperty && sortDirection == ListSortDirection.Ascending ? ListSortDirection.Descending : ListSortDirection.Ascending;
         sortProperty = property; ApplySort();
     }
@@ -435,9 +422,9 @@ public partial class MainWindow : Window
     {
         var view = CollectionViewSource.GetDefaultView(FileList.ItemsSource);
         view.SortDescriptions.Clear();
-        view.SortDescriptions.Add(new SortDescription("Folder", ListSortDirection.Descending));
+        view.SortDescriptions.Add(new SortDescription(nameof(FileItem.IsFolder), ListSortDirection.Descending));
         view.SortDescriptions.Add(new SortDescription(sortProperty, sortDirection));
-        string label = sortProperty switch { "ModifiedDate" => "Date modified", "Bytes" => "Size", _ => sortProperty };
+        string label = sortProperty switch { "DisplayName" => "Name", "Extension" => "Type", "ModifiedAt" => "Date modified", "SizeBytes" => "Size", _ => sortProperty };
         SortLabel.Text = $"{label} {(sortDirection == ListSortDirection.Ascending ? "↑" : "↓")}";
         UpdateSortChecks();
     }
@@ -447,7 +434,7 @@ public partial class MainWindow : Window
     private async void Action_Click(object sender, RoutedEventArgs e)
     {
         string action = (string)((Button)sender).Tag;
-        if (action == "Open") await OpenItemAsync(FileList.SelectedItem as PreviewItem);
+        if (action == "Open") await OpenItemAsync(FileList.SelectedItem as FileItem);
         else if (action == "Rename") BeginRename();
         else Preview(action);
     }
@@ -456,9 +443,9 @@ public partial class MainWindow : Window
         if (e.OriginalSource is not MenuItem item || item.HasItems) return;
         string action = item.Tag as string ?? item.Header.ToString()!;
         var list = ((ContextMenu)sender).PlacementTarget as ListView ?? FileList;
-        if (action == "Pin") PinFolders(list?.SelectedItems.Cast<PreviewItem>() ?? []);
-        else if (action == "ClosePrograms") ShowCloseProgramsPreview(list?.SelectedItem as PreviewItem);
-        else if (action == "Open") await OpenItemAsync(list?.SelectedItem as PreviewItem);
+        if (action == "Pin") PinFolders(list?.SelectedItems.Cast<FileItem>() ?? []);
+        else if (action == "ClosePrograms") ShowCloseProgramsPreview(list?.SelectedItem as FileItem);
+        else if (action == "Open") await OpenItemAsync(list?.SelectedItem as FileItem);
         else if (action == "Refresh") Refresh_Click(sender, e);
         else Preview(action);
     }
@@ -480,33 +467,6 @@ public partial class MainWindow : Window
         }
         if (e.Key != Key.Enter) return;
         e.Handled = true;
-        await OpenItemAsync(FileList.SelectedItem as PreviewItem);
-    }
-}
-
-// -------------------- Simple Display Model --------------------
-/// <summary>Stores the name, parent location and display properties of a file or folder.</summary>
-public record PreviewItem(string Name, string Parent, bool Folder, long? Bytes = null, DateTime? ModifiedAt = null, string? FullPath = null)
-{
-    public string Path => FullPath ?? (Parent == "This PC" ? Name + "\\" : Parent.TrimEnd('\\') + "\\" + Name);
-    public string Type => Folder ? "File folder" : System.IO.Path.GetExtension(Name) + " file";
-    public DateTime? ModifiedDate => ModifiedAt;
-    public string Modified => ModifiedDate?.ToString("dd MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "";
-    public string SizeText => Folder ? "—" : SizeWithFolders;
-
-    public string SizeWithFolders => Bytes is long bytes ? FormatSize(bytes) : "—";
-
-    private static string FormatSize(long bytes)
-    {
-        if (bytes >= 1024L * 1024 * 1024)
-            return $"{bytes / (1024d * 1024 * 1024):0.##} GB";
-
-        if (bytes >= 1024L * 1024)
-            return $"{bytes / (1024d * 1024):0.##} MB";
-
-        if (bytes >= 1024L)
-            return $"{bytes / 1024d:0.##} KB";
-
-        return $"{bytes} B";
+        await OpenItemAsync(FileList.SelectedItem as FileItem);
     }
 }

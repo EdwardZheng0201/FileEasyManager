@@ -13,7 +13,7 @@ public partial class MainWindow
     // -------------------- Quick Move state --------------------
     // WPF drag/drop pattern adapted from Microsoft Learn:
     // https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/drag-and-drop-overview
-    private const string QuickMoveFormat = "FileEasyManager.PreviewItems";
+    private const string QuickMoveFormat = "FileEasyManager.FileItems";
     private readonly List<Popup> movePanels = [];
     private string? hoverPath;
     private readonly DispatcherTimer hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -33,7 +33,7 @@ public partial class MainWindow
         public override void StartDrag(IDragInfo info)
         {
             base.StartDrag(info);
-            var items = info.SourceItems.Cast<PreviewItem>().ToArray();
+            var items = info.SourceItems.Cast<FileItem>().ToArray();
             info.Data = items;
             info.DataFormat = DataFormats.GetDataFormat(QuickMoveFormat);
             info.Effects = items.Length > 0 ? DragDropEffects.Move : DragDropEffects.None;
@@ -79,10 +79,10 @@ public partial class MainWindow
     private bool CanMoveTo(string path, DragEventArgs e)
     {
         if (!e.Data.GetDataPresent(QuickMoveFormat) || path is "Home" or "This PC") return false;
-        var items = (PreviewItem[])e.Data.GetData(QuickMoveFormat);
-        return items.All(item => item.Parent != path && (!item.Folder ||
-            (!path.Equals(item.Path, StringComparison.OrdinalIgnoreCase) &&
-             !path.StartsWith(item.Path.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))));
+        var items = (FileItem[])e.Data.GetData(QuickMoveFormat);
+        return items.All(item => item.ParentPath != path && (!item.IsFolder ||
+            (!path.Equals(item.FullPath, StringComparison.OrdinalIgnoreCase) &&
+             !path.StartsWith(item.FullPath.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))));
     }
 
     // -------------------- Folder hover --------------------

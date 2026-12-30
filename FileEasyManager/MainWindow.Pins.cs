@@ -7,16 +7,16 @@ namespace FileEasyManager;
 public partial class MainWindow
 {
     // -------------------- Pinned folders --------------------
-    public ObservableCollection<PreviewItem> PinnedLocations { get; } = [];
+    public ObservableCollection<FileItem> PinnedLocations { get; } = [];
 
     // -------------------- Add pins --------------------
     /// <summary>Adds folders to the shared pinned list without duplicates; pins last for the current session.</summary>
-    private void PinFolders(IEnumerable<PreviewItem> folders)
+    private void PinFolders(IEnumerable<FileItem> folders)
     {
         int added = 0;
-        foreach (var folder in folders.Where(x => x.Folder))
+        foreach (var folder in folders.Where(x => x.IsFolder))
         {
-            if (PinnedLocations.Any(x => x.Path == folder.Path)) continue;
+            if (PinnedLocations.Any(x => x.FullPath == folder.FullPath)) continue;
             PinnedLocations.Add(folder);
             added++;
         }
@@ -26,25 +26,25 @@ public partial class MainWindow
     // -------------------- Remove pins --------------------
     private void Unpin_Click(object sender, RoutedEventArgs e)
     {
-        if (((ContextMenu)sender).PlacementTarget is not Button { DataContext: PreviewItem folder }) return;
+        if (((ContextMenu)sender).PlacementTarget is not Button { DataContext: FileItem folder }) return;
         if (e.OriginalSource is MenuItem { Tag: "ClosePrograms" }) { ShowCloseProgramsPreview(folder); return; }
         PinnedLocations.Remove(folder);
-        Feedback.Text = "Unpinned " + folder.Name + ".";
+        Feedback.Text = "Unpinned " + folder.DisplayName + ".";
     }
 
     // -------------------- Context menu --------------------
-    private IEnumerable<PreviewItem> GetLocationMenuFolders(Button button)
+    private IEnumerable<FileItem> GetLocationMenuFolders(Button button)
     {
         if (button.CommandParameter is not string folderName)
             return button.DataContext is DriveDisplayItem drive
-                ? [new PreviewItem(drive.DisplayName, "This PC", true, FullPath: drive.RootPath)]
+                ? [FileItem.FromFolder(drive.RootPath, drive.DisplayName)]
                 : [];
 
         string? path = KnownFolderPaths.GetPath(folderName);
         if (string.IsNullOrEmpty(path))
             return [];
 
-        return [new PreviewItem(folderName, "", true, FullPath: path)];
+        return [FileItem.FromFolder(path, folderName)];
     }
 
     private void PinMenu_Opened(object sender, RoutedEventArgs e)
@@ -52,15 +52,15 @@ public partial class MainWindow
         var menu = (ContextMenu)sender;
         var pin = menu.Items.OfType<MenuItem>().FirstOrDefault(x => x.Tag as string == "Pin");
         if (pin == null) return;
-        IEnumerable<PreviewItem> folders = menu.PlacementTarget switch
+        IEnumerable<FileItem> folders = menu.PlacementTarget switch
         {
-            ListView list => list.SelectedItems.Cast<PreviewItem>(),
+            ListView list => list.SelectedItems.Cast<FileItem>(),
             Button button => GetLocationMenuFolders(button),
             _ => []
         };
         var selection = folders.ToArray();
         var close = menu.Items.OfType<MenuItem>().FirstOrDefault(x => x.Tag as string == "ClosePrograms");
-        if (close != null) close.Visibility = selection.Length == 1 && selection[0].Folder ? Visibility.Visible : Visibility.Collapsed;
-        pin.IsEnabled = selection.Any(x => x.Folder && !PinnedLocations.Any(p => p.Path == x.Path));
+        if (close != null) close.Visibility = selection.Length == 1 && selection[0].IsFolder ? Visibility.Visible : Visibility.Collapsed;
+        pin.IsEnabled = selection.Any(x => x.IsFolder && !PinnedLocations.Any(p => p.FullPath == x.FullPath));
     }
 }

@@ -19,16 +19,11 @@ internal static class FileSystemReader
                 FullPath: entry.FullName,
                 IsFolder: entry is DirectoryInfo,
                 SizeBytes: entry is FileInfo file ? file.Length : null,
-                ModifiedAt: entry.LastWriteTime));
+                CreatedAt: entry.CreationTime,
+                ModifiedAt: entry.LastWriteTime,
+                Attributes: entry.Attributes));
         }
 
         return items;
     }
 }
-
-internal sealed record FileItem(
-    string Name,
-    string FullPath,
-    bool IsFolder,
-    long? SizeBytes,
-    DateTime ModifiedAt);
