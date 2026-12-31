@@ -92,12 +92,8 @@ public partial class MainWindow
 
         if (background && currentLocation.Kind == LocationKind.ThisPC)
         {
-            var selected = FileList.SelectedItems.Cast<FileItem>().Select(item => item.FullPath).ToHashSet();
-            FileList.ItemsSource = DriveRows();
-            EmptyLabel.Visibility = drives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            ApplySort();
-            foreach (FileItem row in FileList.Items)
-                if (selected.Contains(row.FullPath)) FileList.SelectedItems.Add(row);
+            ReplaceFileList(DriveRows(), CaptureViewState());
+            return;
         }
         UpdateItemCount();
     }

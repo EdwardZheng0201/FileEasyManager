@@ -18,16 +18,16 @@ public partial class MainWindow
     private async void Refresh_Click(object sender, RoutedEventArgs e) =>
         await RefreshCurrentAsync();
 
-    private async Task RefreshCurrentAsync()
+    private async Task RefreshCurrentAsync(string? renamedPath = null)
     {
         if (currentLocation.Kind != LocationKind.Home)
         {
-            await NavigateAsync(currentLocation);
+            await LoadLocationAsync(navigation.Open(currentLocation), preserveView: true, renamedPath: renamedPath);
             return;
         }
 
         navigation.CancelPending();
-        AddressBox.Text = currentPath;
+        if (!AddressBox.IsKeyboardFocusWithin) AddressBox.Text = currentPath;
         Feedback.Text = "";
         await RefreshDrivesAsync(navigation.Version);
     }

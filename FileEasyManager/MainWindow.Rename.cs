@@ -104,13 +104,7 @@ public partial class MainWindow
         }
 
         if (item.IsFolder) UpdateFolderPaths(item.FullPath, destination);
-        await NavigateAsync(currentLocation);
-        if (currentPath != item.ParentPath) return;
-
-        var renamed = FileList.Items.Cast<FileItem>().FirstOrDefault(entry => entry.FullPath == destination);
-        if (renamed == null) return;
-        FileList.SelectedItem = renamed;
-        FileList.ScrollIntoView(renamed);
+        await RefreshCurrentAsync(destination);
     }
 
     private void UpdateFolderPaths(string oldPath, string newPath)

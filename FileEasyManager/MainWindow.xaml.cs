@@ -31,10 +31,12 @@ public partial class MainWindow : Window
     private Task NavigateAsync(BrowseLocation destination) => LoadLocationAsync(navigation.Open(destination));
 
     /// <summary>Loads a location before changing the displayed page or its history.</summary>
-    private async Task LoadLocationAsync(NavigationService.Request? request)
+    private async Task LoadLocationAsync(NavigationService.Request? request,
+        bool preserveView = false, string? renamedPath = null)
     {
         if (request == null) return;
         var destination = request.Destination;
+        var renameSelection = renamedPath == null ? null : FileList.SelectedItem;
         List<FileItem> items;
         int skipped = 0;
 
@@ -76,6 +78,15 @@ public partial class MainWindow : Window
 
         if (!navigation.TryCommit(request)) return;
         Feedback.Text = "";
+        if (preserveView)
+        {
+            skippedItems = skipped;
+            if (!AddressBox.IsKeyboardFocusWithin) AddressBox.Text = currentPath;
+            if (FileList.SelectedItems.Count != 1 || !ReferenceEquals(renameSelection, FileList.SelectedItem))
+                renamedPath = null;
+            ReplaceFileList(items, CaptureViewState(), renamedPath);
+            return;
+        }
         ShowPage(items, skipped);
     }
 
@@ -89,11 +100,8 @@ public partial class MainWindow : Window
         SortButton.IsEnabled = ViewButton.IsEnabled = !home;
         AddressBox.Text = currentPath;
         FolderTitle.Text = currentPath;
-        FileList.ItemsSource = items;
-        EmptyLabel.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateNavigationButtons();
-        ApplySort();
-        UpdateSelection();
+        ReplaceFileList(items, null);
     }
 
     private void UpdateNavigationButtons()
@@ -176,7 +184,10 @@ public partial class MainWindow : Window
             FileList.UnselectAll();
     }
 
-    private void Selection_Changed(object sender, SelectionChangedEventArgs e) => UpdateSelection();
+    private void Selection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!restoringView) UpdateSelection();
+    }
     private void HomeSelection_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (currentLocation.Kind == LocationKind.Home) UpdateItemCount();
