@@ -169,6 +169,13 @@ public partial class MainWindow : Window
     }
 
     // -------------------- Selection and Opening --------------------
+    private void FileList_LeftClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is ScrollViewer { TemplatedParent: ListView }
+            or ScrollContentPresenter or Panel { IsItemsHost: true })
+            FileList.UnselectAll();
+    }
+
     private void Selection_Changed(object sender, SelectionChangedEventArgs e) => UpdateSelection();
     private void HomeSelection_Changed(object sender, SelectionChangedEventArgs e)
     {
