@@ -302,8 +302,10 @@ public partial class MainWindow : Window
             var command = ShellContextMenu.Show(this, point, paths, folders, pinned, list == FileList && CanRename);
             switch (command)
             {
-                case ShellContextMenu.Command.OpenFolder:
-                    await OpenItemAsync(items[0]);
+                case ShellContextMenu.Command.Open:
+                    if (IsLoaded && request == navigation.Version && list.SelectedItems.Count == 1 &&
+                        ReferenceEquals(list.SelectedItem, items[0]))
+                        await OpenItemAsync(items[0]);
                     break;
                 case ShellContextMenu.Command.Pin:
                     PinFolders(items);

@@ -11,12 +11,16 @@ internal static class ShellContextMenu
 {
     internal enum Command : uint
     {
-        Cancel, Invoked, OpenFolder, Pin = 0x8000, Unpin, QuickMove, ClosePrograms, Rename
+        Cancel, Invoked, Open, Pin = 0x8000, Unpin, QuickMove, ClosePrograms, Rename
     }
 
     private const uint FirstId = 1, LastId = 0x7fff;
     private const uint ByPosition = 0x400, Separator = 0x800;
     private static readonly Guid ShellUIObject = new("3981e225-f559-11d3-8e3a-00c04f6837d5");
+
+    private static bool ShouldOpenInApp(string verb, string[] paths, bool folders) =>
+        paths.Length == 1 && verb.Equals("open", StringComparison.OrdinalIgnoreCase) &&
+        (folders || paths[0].EndsWith(".lnk", StringComparison.OrdinalIgnoreCase));
 
     public static Command Show(Window owner, Point position, string[] paths, bool folders, bool pinned, bool canRename)
     {
@@ -56,8 +60,8 @@ internal static class ShellContextMenu
                     string action = verb.ToString();
                     if (canRename && action.Equals("rename", StringComparison.OrdinalIgnoreCase))
                         return Command.Rename;
-                    if (folders && action.Equals("open", StringComparison.OrdinalIgnoreCase))
-                        return Command.OpenFolder;
+                    if (ShouldOpenInApp(action, paths, folders))
+                        return Command.Open;
                 }
             }
 
