@@ -233,6 +233,20 @@ public partial class MainWindow : Window
 
         try
         {
+            if (item.Extension.Equals(".lnk", StringComparison.OrdinalIgnoreCase))
+            {
+                navigation.CancelPending();
+                int version = navigation.Version;
+                string? folder = await Task.Run(() => ShortcutResolver.GetFolderTarget(item.FullPath));
+                if (version != navigation.Version || !IsLoaded) return;
+
+                if (folder != null)
+                {
+                    await NavigateAsync(LocationResolver.FromPath(folder));
+                    return;
+                }
+            }
+
             FileOpener.Open(item.FullPath);
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException
