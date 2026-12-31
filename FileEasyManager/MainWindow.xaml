@@ -4,7 +4,7 @@
  xmlns:local="clr-namespace:FileEasyManager"
  xmlns:dd="urn:gong-wpf-dragdrop"
  Title="FileEasyManager" Width="1250" Height="800" MinWidth="900" MinHeight="500"
- Background="White" WindowStartupLocation="CenterScreen">
+ Background="White" WindowStartupLocation="CenterScreen" PreviewKeyDown="Window_PreviewKeyDown">
  <!-- ============================== Main Window Layout ============================== -->
  <Window.Resources>
   <local:FileItemFormatter x:Key="FileItemFormatter"/>
@@ -46,7 +46,7 @@
 <MenuItem Header="Open"/>
 </ContextMenu>
   <ContextMenu x:Key="BackgroundMenu" x:Shared="False" MenuItem.Click="Menu_Click">
-<MenuItem Header="Refresh"/>
+<MenuItem Header="Refresh" Tag="Refresh" InputGestureText="F5"/>
 <Separator/>
 <MenuItem Header="Paste"/>
 <Separator/>
@@ -129,7 +129,7 @@
     <Button x:Name="UpButton" Padding="8,3" Margin="0,0,8,0" Click="Up_Click" ToolTip="Up one folder" AutomationProperties.Name="Up one folder">
 <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Text="&#xE74A;"/>
 </Button>
-    <Button Click="Refresh_Click" Padding="8,3" ToolTip="Refresh" AutomationProperties.Name="Refresh">
+    <Button Click="Refresh_Click" Padding="8,3" ToolTip="Refresh (F5)" AutomationProperties.Name="Refresh">
 <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Text="&#xE72C;"/>
 </Button>
    </StackPanel>

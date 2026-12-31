@@ -138,18 +138,6 @@ public partial class MainWindow : Window
     private async void Up_Click(object sender, RoutedEventArgs e) =>
         await LoadLocationAsync(navigation.Up());
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e)
-    {
-        if (currentLocation.Kind == LocationKind.Home)
-        {
-            navigation.CancelPending();
-            await RefreshDrivesAsync(navigation.Version);
-            return;
-        }
-
-        await NavigateAsync(currentLocation);
-    }
-
     private async void Address_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
@@ -329,7 +317,7 @@ public partial class MainWindow : Window
                     break;
                 case ShellContextMenu.Command.Invoked:
                     if (request == navigation.Version && IsLoaded)
-                        await NavigateAsync(location);
+                        await RefreshCurrentAsync();
                     break;
             }
         }
@@ -406,7 +394,7 @@ public partial class MainWindow : Window
         if (action == "Pin") PinFolders(list?.SelectedItems.Cast<FileItem>() ?? []);
         else if (action == "ClosePrograms") ShowCloseProgramsPreview(list?.SelectedItem as FileItem);
         else if (action == "Open") await OpenSelectionAsync(list);
-        else if (action == "Refresh") Refresh_Click(sender, e);
+        else if (action == "Refresh") await RefreshCurrentAsync();
         else Preview(action);
     }
     private async void LocationMenu_Click(object sender, RoutedEventArgs e)
