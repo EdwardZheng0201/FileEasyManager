@@ -221,21 +221,43 @@ public partial class MainWindow : Window
         if (selectedCount > 0)
             ItemCount.Text += $" | Selected {selectedCount} {(selectedCount == 1 ? "item" : "items")}";
     }
+
     private async Task OpenItemAsync(FileItem? item)
     {
         if (item == null) return;
-        if (item.IsFolder) await NavigateAsync(LocationResolver.FromPath(item.FullPath));
-        else Preview("Open " + item.Name);
+        if (item.IsFolder)
+        {
+            await NavigateAsync(LocationResolver.FromPath(item.FullPath));
+            return;
+        }
+
+        try
+        {
+            FileOpener.Open(item.FullPath);
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException
+            or ArgumentException or NotSupportedException or InvalidOperationException)
+        {
+            MessageBox.Show(this, $"Cannot open {item.FullPath}.\n\n{ex.Message}",
+                "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
+
+    private Task OpenSelectionAsync(ListView list) =>
+        list.SelectedItems.Count == 1 ? OpenItemAsync(list.SelectedItem as FileItem) : Task.CompletedTask;
+
     private void Files_DoubleClick(object sender, MouseButtonEventArgs e) => Recent_DoubleClick(sender, e);
+
     private async void Recent_DoubleClick(object sender, MouseButtonEventArgs e)
     {
+        if (e.ChangedButton != MouseButton.Left) return;
         var list = (ListView)sender;
         if (Keyboard.FocusedElement is TextBox editor && list.IsAncestorOf(editor)) return;
         var row = ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject);
-        if (row is ListViewItem { DataContext: FileItem item })
-            await OpenItemAsync(item);
+        if (row is ListViewItem { IsSelected: true })
+            await OpenSelectionAsync(list);
     }
+
     private async void FileMenu_Opening(object sender, ContextMenuEventArgs e)
     {
         var list = (ListView)sender;
@@ -350,13 +372,13 @@ public partial class MainWindow : Window
         UpdateSortChecks();
     }
 
-    // -------------------- UI Action Previews - No File Operations --------------------
+    // -------------------- Toolbar and Keyboard Actions --------------------
     private void Preview(string action) =>
         MessageBox.Show(this, action + " is not implemented in this example.", "FileEasyManager");
     private async void Action_Click(object sender, RoutedEventArgs e)
     {
         string action = (string)((Button)sender).Tag;
-        if (action == "Open") await OpenItemAsync(FileList.SelectedItem as FileItem);
+        if (action == "Open") await OpenSelectionAsync(FileList);
         else if (action == "Rename") BeginRename();
         else Preview(action);
     }
@@ -367,7 +389,7 @@ public partial class MainWindow : Window
         var list = ((ContextMenu)sender).PlacementTarget as ListView ?? FileList;
         if (action == "Pin") PinFolders(list?.SelectedItems.Cast<FileItem>() ?? []);
         else if (action == "ClosePrograms") ShowCloseProgramsPreview(list?.SelectedItem as FileItem);
-        else if (action == "Open") await OpenItemAsync(list?.SelectedItem as FileItem);
+        else if (action == "Open") await OpenSelectionAsync(list);
         else if (action == "Refresh") Refresh_Click(sender, e);
         else Preview(action);
     }
@@ -387,8 +409,8 @@ public partial class MainWindow : Window
             BeginRename();
             return;
         }
-        if (e.Key != Key.Enter) return;
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None) return;
         e.Handled = true;
-        await OpenItemAsync(FileList.SelectedItem as FileItem);
+        if (!e.IsRepeat) await OpenSelectionAsync(FileList);
     }
 }
