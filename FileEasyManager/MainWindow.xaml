@@ -58,6 +58,31 @@
    <MenuItem Header="Unpin from Quick Access"/>
 <MenuItem Header="Close all programs..." Tag="ClosePrograms"/>
   </ContextMenu>
+  <Style x:Key="HomeLocation" TargetType="ListBoxItem">
+   <Setter Property="ContextMenu" Value="{DynamicResource LocationMenu}"/>
+   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+   <Setter Property="Padding" Value="6"/>
+   <Setter Property="Margin" Value="0,0,4,4"/>
+   <Setter Property="AllowDrop" Value="True"/>
+   <EventSetter Event="DragOver" Handler="Move_SidebarOver"/>
+   <EventSetter Event="DragLeave" Handler="Move_TargetLeave"/>
+   <EventSetter Event="Drop" Handler="Move_SidebarDrop"/>
+  </Style>
+  <Style x:Key="HomeLocations" TargetType="ListBox">
+   <Setter Property="SelectionMode" Value="Extended"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+   <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+   <Setter Property="ItemContainerStyle" Value="{StaticResource HomeLocation}"/>
+   <Setter Property="ItemsPanel">
+    <Setter.Value><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></Setter.Value>
+   </Setter>
+   <EventSetter Event="SelectionChanged" Handler="HomeSelection_Changed"/>
+   <EventSetter Event="PreviewMouseWheel" Handler="HomeLocations_MouseWheel"/>
+   <EventSetter Event="MouseDoubleClick" Handler="Files_DoubleClick"/>
+   <EventSetter Event="KeyDown" Handler="Files_KeyDown"/>
+   <EventSetter Event="PreviewMouseRightButtonDown" Handler="List_RightClick"/>
+  </Style>
   <DataTemplate x:Key="PinnedTemplate">
    <Button CommandParameter="{Binding}" Click="Location_Click" ContextMenu="{StaticResource PinnedMenu}"
            ToolTip="{Binding FullPath}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4"
@@ -379,78 +404,58 @@
 </StackPanel></ScrollViewer>
    <!-- ============================== Right - Home Page and Folder View ============================== -->
    <Grid Grid.Column="1">
-<ScrollViewer ContextMenu="{StaticResource BackgroundMenu}" x:Name="HomeView" VerticalScrollBarVisibility="Auto">
+<ScrollViewer ContextMenu="{StaticResource BackgroundMenu}" x:Name="HomeView" PreviewMouseDown="Home_PreviewMouseDown" VerticalScrollBarVisibility="Auto">
 <StackPanel x:Name="HomePanel" Margin="12">
 <!-- ================= Quick Access ================= -->
 <TextBlock Text="Quick Access"/>
 <Separator/>
-<WrapPanel x:Name="HomeQuickAccess" Margin="0,8,0,24">
-<Button CommandParameter="Desktop" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" Width="140" Height="48">
-<StackPanel Orientation="Horizontal">
-<local:ShellIcon Width="16" Height="16" Tag="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-<TextBlock Text="Desktop"/>
-</StackPanel>
-</Button>
-<Button CommandParameter="Downloads" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" Width="140" Height="48">
-<StackPanel Orientation="Horizontal">
-<local:ShellIcon Width="16" Height="16" Tag="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-<TextBlock Text="Downloads"/>
-</StackPanel>
-</Button>
-<Button CommandParameter="Documents" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" Width="140" Height="48">
-<StackPanel Orientation="Horizontal">
-<local:ShellIcon Width="16" Height="16" Tag="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-<TextBlock Text="Documents"/>
-</StackPanel>
-</Button>
-<Button CommandParameter="Pictures" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" Width="140" Height="48">
-<StackPanel Orientation="Horizontal">
-<local:ShellIcon Width="16" Height="16" Tag="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-<TextBlock Text="Pictures"/>
-</StackPanel>
-</Button>
-<Button CommandParameter="Music" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" Width="140" Height="48">
-<StackPanel Orientation="Horizontal">
-<local:ShellIcon Width="16" Height="16" Tag="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-<TextBlock Text="Music"/>
-</StackPanel>
-</Button>
-<Button CommandParameter="Videos" Click="Location_Click" AllowDrop="True" DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop" ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left" Padding="6" Margin="0,0,4,4" Width="140" Height="48">
-<StackPanel Orientation="Horizontal">
-<local:ShellIcon Width="16" Height="16" Tag="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-<TextBlock Text="Videos"/>
-</StackPanel>
-</Button>
-</WrapPanel>
-<!-- ================= Home - Pinned Locations ========================================================================================================================================================================================================== -->
+<ListBox x:Name="HomeQuickAccess" Style="{StaticResource HomeLocations}" Margin="0,8,0,24">
+ <ListBox.ItemTemplate>
+  <DataTemplate>
+   <StackPanel Orientation="Horizontal" Width="126" Height="34">
+    <local:ShellIcon Tag="{Binding}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+    <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+   </StackPanel>
+  </DataTemplate>
+ </ListBox.ItemTemplate>
+</ListBox>
 <TextBlock Text="Pinned Locations"/>
-<ItemsControl ItemsSource="{Binding PinnedLocations, ElementName=MainWindowRoot}" ItemTemplate="{StaticResource PinnedTemplate}" Margin="0,8,0,16">
- <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-</ItemsControl><!-- ================= Devices and Drives ================= -->
+<ListBox x:Name="HomePins" Style="{StaticResource HomeLocations}" Margin="0,8,0,16"
+         ItemsSource="{Binding PinnedLocations, ElementName=MainWindowRoot}">
+ <ListBox.ItemContainerStyle>
+  <Style TargetType="ListBoxItem" BasedOn="{StaticResource HomeLocation}">
+   <Setter Property="ContextMenu" Value="{DynamicResource PinnedMenu}"/>
+   <Setter Property="ToolTip" Value="{Binding FullPath}"/>
+  </Style>
+ </ListBox.ItemContainerStyle>
+ <ListBox.ItemTemplate>
+  <DataTemplate>
+   <StackPanel Orientation="Horizontal">
+    <local:ShellIcon Width="16" Height="16" Margin="0,0,6,0"/>
+    <TextBlock Text="{Binding DisplayName}"/>
+   </StackPanel>
+  </DataTemplate>
+ </ListBox.ItemTemplate>
+</ListBox>
 <TextBlock Text="Devices and drives"/>
 <Separator/>
-<ItemsControl x:Name="HomeDrives" Margin="0,8,0,24">
- <ItemsControl.ItemsPanel>
+<ListBox x:Name="HomeDrives" Style="{StaticResource HomeLocations}" Margin="0,8,0,24">
+ <ListBox.ItemsPanel>
   <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
- </ItemsControl.ItemsPanel>
- <ItemsControl.ItemTemplate>
+ </ListBox.ItemsPanel>
+ <ListBox.ItemTemplate>
   <DataTemplate>
    <StackPanel Margin="0,0,24,0">
-    <Button CommandParameter="{Binding}" Click="Location_Click" AllowDrop="True"
-            DragOver="Move_SidebarOver" DragLeave="Move_TargetLeave" Drop="Move_SidebarDrop"
-            ContextMenu="{StaticResource LocationMenu}" HorizontalContentAlignment="Left"
-            Padding="6" Margin="0,0,4,4">
-     <StackPanel Orientation="Horizontal">
-      <local:ShellIcon Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
-      <TextBlock Text="{Binding DisplayName}"/>
-     </StackPanel>
-    </Button>
+    <StackPanel Orientation="Horizontal">
+     <local:ShellIcon Width="16" Height="16" Margin="0,0,8,0"/>
+     <TextBlock Text="{Binding DisplayName}"/>
+    </StackPanel>
     <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Height="14" Margin="4,8,4,4"/>
     <TextBlock Text="{Binding Converter={StaticResource FileItemFormatter}, ConverterParameter=DriveSpace}"/>
    </StackPanel>
   </DataTemplate>
- </ItemsControl.ItemTemplate>
-</ItemsControl>
+ </ListBox.ItemTemplate>
+</ListBox>
 <!-- ================= Recent Items ================= -->
 <Grid>
 <Grid.ColumnDefinitions>
@@ -460,7 +465,7 @@
 <StackPanel Grid.Column="0" Margin="4">
 <TextBlock Text="Recent Folders"/>
 <Separator/>
-<ListView x:Name="RecentFolders" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
+<ListView x:Name="RecentFolders" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Files_DoubleClick" KeyDown="Files_KeyDown" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
 <ListView.View>
 <GridView>
 <GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding DisplayName}"/>
@@ -473,7 +478,7 @@
 <StackPanel Grid.Column="1" Margin="4">
 <TextBlock Text="Recent Files / Programs"/>
 <Separator/>
-<ListView x:Name="RecentFiles" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Recent_DoubleClick" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
+<ListView x:Name="RecentFiles" Height="220" Margin="0,8,0,0" SelectionChanged="HomeSelection_Changed" MouseDoubleClick="Files_DoubleClick" KeyDown="Files_KeyDown" ContextMenu="{StaticResource FileMenu}" ContextMenuOpening="FileMenu_Opening" PreviewMouseRightButtonDown="List_RightClick" dd:DragDrop.IsDragSource="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragAdornerTemplate="{StaticResource DragPreviewTemplate}" dd:DragDrop.DragHandler="{Binding QuickMoveDragHandler, ElementName=MainWindowRoot}">
 <ListView.View>
 <GridView>
 <GridViewColumn Header="Name" Width="145" DisplayMemberBinding="{Binding DisplayName}"/>

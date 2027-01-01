@@ -26,17 +26,18 @@ public partial class MainWindow
     // -------------------- Remove pins --------------------
     private void Unpin_Click(object sender, RoutedEventArgs e)
     {
-        if (((ContextMenu)sender).PlacementTarget is not Button { DataContext: FileItem folder }) return;
+        if (((ContextMenu)sender).PlacementTarget is not FrameworkElement { DataContext: FileItem folder }) return;
         if (e.OriginalSource is MenuItem { Tag: "ClosePrograms" }) { ShowCloseProgramsPreview(folder); return; }
         PinnedLocations.Remove(folder);
         Feedback.Text = "Unpinned " + folder.DisplayName + ".";
     }
 
     // -------------------- Context menu --------------------
-    private IEnumerable<FileItem> GetLocationMenuFolders(Button button)
+    private IEnumerable<FileItem> GetLocationMenuFolders(FrameworkElement target)
     {
-        if (ResolveButton(button)?.FolderPath is not string path) return [];
-        return button.CommandParameter switch
+        var value = LocationValue(target);
+        if (ResolveLocation(value)?.FolderPath is not string path) return [];
+        return value switch
         {
             DriveDisplayItem drive => [FileItem.FromFolder(path, drive.DisplayName)],
             string name => [FileItem.FromFolder(path, name)],
@@ -53,7 +54,7 @@ public partial class MainWindow
         IEnumerable<FileItem> folders = menu.PlacementTarget switch
         {
             ListView list => list.SelectedItems.Cast<FileItem>(),
-            Button button => GetLocationMenuFolders(button),
+            FrameworkElement target => GetLocationMenuFolders(target),
             _ => []
         };
         var selection = folders.ToArray();

@@ -72,7 +72,11 @@ public partial class MainWindow
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         availableDrives = drives;
+        var selectedRoots = HomeDrives.SelectedItems.Cast<DriveDisplayItem>()
+            .Select(drive => drive.RootPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         HomeDrives.ItemsSource = SidebarDrives.ItemsSource = drives;
+        foreach (var drive in drives)
+            if (selectedRoots.Contains(drive.RootPath)) HomeDrives.SelectedItems.Add(drive);
         if (removed.Count > 0)
         {
             foreach (string root in removed) ShellIcon.InvalidateDrive(root);

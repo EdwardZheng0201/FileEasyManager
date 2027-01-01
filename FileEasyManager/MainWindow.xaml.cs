@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        HomeQuickAccess.ItemsSource = new[] { "Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos" };
         Loaded += MainWindow_Loaded;
         detailsView = FileList.View as GridView;
         UpdateVisibilityChecks();
@@ -95,6 +96,7 @@ public partial class MainWindow : Window
     {
         skippedItems = skipped;
         bool home = currentLocation.Kind == LocationKind.Home;
+        if (!home && HomeView.Visibility == Visibility.Visible) ClearHomeSelection();
         HomeView.Visibility = home ? Visibility.Visible : Visibility.Collapsed;
         FolderView.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
         FileToolbar.Visibility = Visibility.Visible;
@@ -115,9 +117,9 @@ public partial class MainWindow : Window
     // -------------------- Navigation Buttons and Address Bar --------------------
 
     private async void Location_Click(object sender, RoutedEventArgs e) =>
-        await OpenLocationAsync((Button)sender);
+        await OpenLocationAsync(((Button)sender).CommandParameter);
 
-    private static BrowseLocation? ResolveButton(Button button) => button.CommandParameter switch
+    private static BrowseLocation? ResolveLocation(object? value) => value switch
     {
         string shortcut => LocationResolver.FromShortcut(shortcut),
         DriveDisplayItem drive => LocationResolver.FromPath(drive.RootPath),
@@ -125,13 +127,13 @@ public partial class MainWindow : Window
         _ => null
     };
 
-    private async Task OpenLocationAsync(Button button)
+    private async Task OpenLocationAsync(object? value)
     {
-        var location = ResolveButton(button);
+        var location = ResolveLocation(value);
         if (location == null)
         {
             navigation.CancelPending();
-            MessageBox.Show(this, $"The {button.CommandParameter} folder is unavailable.",
+            MessageBox.Show(this, $"The {value} folder is unavailable.",
                 "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
@@ -189,14 +191,10 @@ public partial class MainWindow : Window
     {
         if (!restoringView) UpdateSelection();
     }
-    private void HomeSelection_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (currentLocation.Kind == LocationKind.Home) UpdateItemCount();
-    }
 
     private void UpdateSelection()
     {
-        OpenButton.IsEnabled = FileList.SelectedItems.Count == 1;
+        OpenButton.IsEnabled = ActiveList?.SelectedItems.Count == 1;
         RenameButton.IsEnabled = CanRename;
         bool hasSelection = FileList.SelectedItems.Count > 0;
         CopyButton.IsEnabled = hasSelection;
@@ -213,9 +211,8 @@ public partial class MainWindow : Window
 
         if (currentLocation.Kind == LocationKind.Home)
         {
-            itemCount = HomeQuickAccess.Children.Count + PinnedLocations.Count + HomeDrives.Items.Count
-                + RecentFolders.Items.Count + RecentFiles.Items.Count;
-            selectedCount = RecentFolders.SelectedItems.Count + RecentFiles.SelectedItems.Count;
+            itemCount = HomeLists.Sum(list => list.Items.Count);
+            selectedCount = HomeLists.Sum(list => list.SelectedItems.Count);
         }
         else
         {
@@ -264,18 +261,19 @@ public partial class MainWindow : Window
         }
     }
 
-    private Task OpenSelectionAsync(ListView list) =>
-        list.SelectedItems.Count == 1 ? OpenItemAsync(list.SelectedItem as FileItem) : Task.CompletedTask;
-
-    private void Files_DoubleClick(object sender, MouseButtonEventArgs e) => Recent_DoubleClick(sender, e);
-
-    private async void Recent_DoubleClick(object sender, MouseButtonEventArgs e)
+    private Task OpenSelectionAsync(ListBox? list)
     {
-        if (e.ChangedButton != MouseButton.Left) return;
-        var list = (ListView)sender;
+        if (list?.SelectedItems.Count != 1) return Task.CompletedTask;
+        return list.SelectedItem is FileItem file ? OpenItemAsync(file) : OpenLocationAsync(list.SelectedItem);
+    }
+
+    private async void Files_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || Keyboard.Modifiers != ModifierKeys.None) return;
+        var list = (ListBox)sender;
         if (Keyboard.FocusedElement is TextBox editor && list.IsAncestorOf(editor)) return;
         var row = ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject);
-        if (row is ListViewItem { IsSelected: true })
+        if (row is ListBoxItem { IsSelected: true })
             await OpenSelectionAsync(list);
     }
 
@@ -350,8 +348,8 @@ public partial class MainWindow : Window
 
     private void List_RightClick(object sender, MouseButtonEventArgs e)
     {
-        var list = (ListView)sender;
-        var row = ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) as ListViewItem;
+        var list = (ListBox)sender;
+        var row = ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) as ListBoxItem;
         if (row == null) list.UnselectAll();
         else if (!row.IsSelected) { list.UnselectAll(); row.IsSelected = true; }
     }
@@ -402,7 +400,7 @@ public partial class MainWindow : Window
     private async void Action_Click(object sender, RoutedEventArgs e)
     {
         string action = (string)((Button)sender).Tag;
-        if (action == "Open") await OpenSelectionAsync(FileList);
+        if (action == "Open") await OpenSelectionAsync(ActiveList);
         else if (action == "Rename") BeginRename();
         else Preview(action);
     }
@@ -419,15 +417,15 @@ public partial class MainWindow : Window
     }
     private async void LocationMenu_Click(object sender, RoutedEventArgs e)
     {
-        if (((ContextMenu)sender).PlacementTarget is not Button button) return;
-        if (e.OriginalSource is MenuItem { Tag: "Pin" }) PinFolders(GetLocationMenuFolders(button));
-        else if (e.OriginalSource is MenuItem { Tag: "ClosePrograms" }) ShowCloseProgramsPreview(GetLocationMenuFolders(button).FirstOrDefault());
-        else await OpenLocationAsync(button);
+        if (((ContextMenu)sender).PlacementTarget is not FrameworkElement target) return;
+        if (e.OriginalSource is MenuItem { Tag: "Pin" }) PinFolders(GetLocationMenuFolders(target));
+        else if (e.OriginalSource is MenuItem { Tag: "ClosePrograms" }) ShowCloseProgramsPreview(GetLocationMenuFolders(target).FirstOrDefault());
+        else await OpenLocationAsync(LocationValue(target));
     }
     private async void Files_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.OriginalSource is TextBox) return;
-        if (e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
+        if (sender == FileList && e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
         {
             e.Handled = true;
             BeginRename();
@@ -435,6 +433,6 @@ public partial class MainWindow : Window
         }
         if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None) return;
         e.Handled = true;
-        if (!e.IsRepeat) await OpenSelectionAsync(FileList);
+        if (!e.IsRepeat) await OpenSelectionAsync((ListBox)sender);
     }
 }

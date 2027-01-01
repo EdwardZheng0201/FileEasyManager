@@ -51,13 +51,13 @@ public partial class MainWindow
         }
     }
     // -------------------- Sidebar Drag Targets --------------------
-    private static string? MovePath(Button button) =>
-        ResolveButton(button)?.FolderPath;
+    private static string? MovePath(FrameworkElement target) =>
+        ResolveLocation(LocationValue(target))?.FolderPath;
 
     private void Move_SidebarOver(object sender, DragEventArgs e)
     {
-        var button = (Button)sender;
-        string? path = MovePath(button);
+        var anchor = (FrameworkElement)sender;
+        string? path = MovePath(anchor);
         if (string.IsNullOrEmpty(path))
         {
             e.Handled = true;
@@ -65,12 +65,12 @@ public partial class MainWindow
             ResetQuickMove();
             return;
         }
-        HoverMoveTarget(button, new MoveTarget(path, 0), e);
+        HoverMoveTarget(anchor, new MoveTarget(path, 0), e);
     }
 
     private void Move_SidebarDrop(object sender, DragEventArgs e)
     {
-        string? path = MovePath((Button)sender);
+        string? path = MovePath((FrameworkElement)sender);
         if (!string.IsNullOrEmpty(path)) FinishMove(path, e);
         else { e.Handled = true; e.Effects = DragDropEffects.None; }
     }
