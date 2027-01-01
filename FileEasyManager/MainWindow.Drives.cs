@@ -22,6 +22,7 @@ public partial class MainWindow
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
+        SetDirectoryWatcher(null);
         navigation.CancelPending();
         ResetQuickMove();
         driveWatcher?.Dispose();
@@ -87,7 +88,11 @@ public partial class MainWindow
             UpdateNavigationButtons();
             if (redirected || version != navigation.Version)
             {
-                if (redirected) ShowPage(DriveRows());
+                if (redirected)
+                {
+                    SetDirectoryWatcher(null);
+                    ShowPage(DriveRows());
+                }
                 else AddressBox.Text = currentPath;
                 Feedback.Text = "The drive is no longer available.";
                 if (redirected) return;

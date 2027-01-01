@@ -26,6 +26,7 @@ public partial class MainWindow
     // -------------------- Gong drag handler --------------------
     // https://github.com/punker76/gong-wpf-dragdrop
     // https://github.com/punker76/gong-wpf-dragdrop/wiki/Usage
+    private bool draggingFiles;
     private QuickMoveSource? quickMoveSource;
     /// <summary>Provides the Gong drag handler used by the file lists and drag preview.</summary>
     public DefaultDragHandler QuickMoveDragHandler => quickMoveSource ??= new QuickMoveSource(this);
@@ -38,11 +39,13 @@ public partial class MainWindow
             info.Data = items;
             info.DataFormat = DataFormats.GetDataFormat(QuickMoveFormat);
             info.Effects = items.Length > 0 ? DragDropEffects.Move : DragDropEffects.None;
+            window.draggingFiles = items.Length > 0;
             window.droppedPath = null;
             window.Feedback.Text = "Drag to a folder. Hold to expand; Esc to cancel.";
         }
         public override void DragDropOperationFinished(DragDropEffects result, IDragInfo info)
         {
+            window.draggingFiles = false;
             window.ResetQuickMove();
             string? destination = window.droppedPath;
             window.Feedback.Text = destination == null

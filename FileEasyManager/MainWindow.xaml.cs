@@ -24,6 +24,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         HomeQuickAccess.ItemsSource = new[] { "Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos" };
         Loaded += MainWindow_Loaded;
+        Activated += Window_Activated;
+        refreshTimer.Tick += AutomaticRefresh_Tick;
         detailsView = FileList.View as GridView;
         UpdateVisibilityChecks();
         PinnedLocations.CollectionChanged += (_, _) => UpdateItemCount();
@@ -34,10 +36,12 @@ public partial class MainWindow : Window
 
     /// <summary>Loads a location before changing the displayed page or its history.</summary>
     private async Task LoadLocationAsync(NavigationService.Request? request,
-        bool preserveView = false, string? renamedPath = null)
+        bool preserveView = false, string? renamedPath = null, bool automatic = false)
     {
         if (request == null) return;
         var destination = request.Destination;
+        bool switchWatcher = destination.FolderPath != directoryWatcher?.Path || directoryWatcher?.Available == false;
+        DirectoryWatcher? next = null;
         var renameSelection = renamedPath == null ? null : FileList.SelectedItem;
         List<FileItem> items;
         int skipped = 0;
@@ -46,7 +50,17 @@ public partial class MainWindow : Window
         {
             if (destination.IsLocal)
             {
-                Feedback.Text = "Loading " + destination.Path + "...";
+                if (!automatic) Feedback.Text = "Loading " + destination.Path + "...";
+                if (switchWatcher)
+                {
+                    next = await Task.Run(() => StartWatching(destination.Path), request.Token);
+                    request.Token.ThrowIfCancellationRequested();
+                }
+                else
+                {
+                    ResetRefreshTimer();
+                    directoryWatcher?.Acknowledge();
+                }
                 var result = await FileSystemReader.ReadFolderAsync(destination.Path, request.Token);
                 items = result.Items;
                 skipped = result.Skipped;
@@ -60,6 +74,18 @@ public partial class MainWindow : Window
             {
                 items = [];
             }
+
+            if (automatic && InteractionActive)
+            {
+                if (navigation.TryFinishRead(request)) refreshTimer.Start();
+                return;
+            }
+            if (!navigation.TryCommit(request)) return;
+            if (switchWatcher)
+            {
+                SetDirectoryWatcher(next);
+                next = null;
+            }
         }
         catch (OperationCanceledException) when (request.Token.IsCancellationRequested)
         {
@@ -69,21 +95,31 @@ public partial class MainWindow : Window
             or ArgumentException or NotSupportedException)
         {
             if (request.Version != navigation.Version) return;
+            if (automatic)
+            {
+                navigation.TryFinishRead(request);
+                retryRefresh = true;
+                Feedback.Text = $"Cannot refresh {destination.Path}. {ex.Message}";
+                return;
+            }
             navigation.CancelPending();
-
             AddressBox.Text = currentPath;
             string message = $"Cannot open {destination.Path}.{Environment.NewLine}{Environment.NewLine}{ex.Message}";
             Feedback.Text = message;
             MessageBox.Show(this, message, "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
+        finally
+        {
+            next?.Dispose();
+        }
 
-        if (!navigation.TryCommit(request)) return;
-        Feedback.Text = "";
+        if (!automatic || retryRefresh) Feedback.Text = "";
+        retryRefresh = false;
         if (preserveView)
         {
             skippedItems = skipped;
-            if (!AddressBox.IsKeyboardFocusWithin) AddressBox.Text = currentPath;
+            if (!automatic && !AddressBox.IsKeyboardFocusWithin) AddressBox.Text = currentPath;
             if (FileList.SelectedItems.Count != 1 || !ReferenceEquals(renameSelection, FileList.SelectedItem))
                 renamedPath = null;
             ReplaceFileList(items, CaptureViewState(), renamedPath);
@@ -241,7 +277,10 @@ public partial class MainWindow : Window
             {
                 navigation.CancelPending();
                 int version = navigation.Version;
-                string? folder = await Task.Run(() => ShortcutResolver.GetFolderTarget(item.FullPath));
+                string? folder;
+                refreshHolds++;
+                try { folder = await Task.Run(() => ShortcutResolver.GetFolderTarget(item.FullPath)); }
+                finally { refreshHolds--; }
                 if (version != navigation.Version || !IsLoaded) return;
 
                 if (folder != null)
@@ -302,6 +341,7 @@ public partial class MainWindow : Window
         bool pinned = paths.All(path => PinnedLocations.Any(pin => pin.FullPath == path));
         var location = currentLocation;
         int request = navigation.Version;
+        refreshHolds++;
         try
         {
             var command = ShellContextMenu.Show(this, point, paths, folders, pinned, list == FileList && CanRename);
@@ -343,8 +383,11 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this, ex.Message, "FileEasyManager", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        finally
+        {
+            refreshHolds--;
+        }
     }
-
 
     private void List_RightClick(object sender, MouseButtonEventArgs e)
     {

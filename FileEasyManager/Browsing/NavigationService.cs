@@ -10,6 +10,7 @@ internal sealed class NavigationService
     private CancellationTokenSource? readCancellation;
 
     public BrowseLocation Current { get; private set; } = BrowseLocation.Home;
+    public bool IsBusy => pending != null;
     public bool CanGoBack => back.Count > 0;
     public bool CanGoForward => forward.Count > 0;
     public bool CanGoUp => Current.IsLocal;
@@ -40,12 +41,18 @@ internal sealed class NavigationService
         Version++;
     }
 
-    public bool TryCommit(Request request)
+    public bool TryFinishRead(Request request)
     {
         if (!ReferenceEquals(request, pending)) return false;
         readCancellation?.Dispose();
         readCancellation = null;
         pending = null;
+        return true;
+    }
+
+    public bool TryCommit(Request request)
+    {
+        if (!TryFinishRead(request)) return false;
 
         switch (request.Direction)
         {
