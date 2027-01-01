@@ -88,6 +88,8 @@
    <MenuItem Header="Details" Tag="Details" IsCheckable="True" IsChecked="True"/>
    <Separator/>
    <MenuItem Header="Show folder sizes" Tag="FolderSizes" IsCheckable="True"/>
+   <MenuItem Header="Show hidden items" Tag="HiddenItems" IsCheckable="True"/>
+   <MenuItem Header="Show protected system files" Tag="ProtectedFiles" IsCheckable="True"/>
   </ContextMenu>
      
   <ItemsPanelTemplate x:Key="RowsPanel"><VirtualizingStackPanel/></ItemsPanelTemplate>

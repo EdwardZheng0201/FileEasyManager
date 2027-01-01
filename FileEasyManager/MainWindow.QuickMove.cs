@@ -131,10 +131,12 @@ public partial class MainWindow
         try
         {
             var result = await FileSystemReader.ReadFolderAsync(target.Path, source.Token);
-            var children = await Task.Run(() => result.Items.OrderByDescending(item => item.IsFolder)
+            var visibility = fileVisibility;
+            var children = await Task.Run(() => result.Items.Where(visibility.Includes)
+                .OrderByDescending(item => item.IsFolder)
                 .ThenBy(item => item.Name).ToList(), source.Token);
             if (CanOpenPanel())
-                OpenMovePanel(anchor, target, children, result.Skipped);
+                OpenMovePanel(anchor, target, children, result.Skipped, hasItems: result.Items.Count > 0);
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -183,7 +185,7 @@ public partial class MainWindow
     }
 
     private void OpenMovePanel(FrameworkElement anchor, MoveTarget target,
-        List<FileItem> children, int skipped, string? error = null)
+        List<FileItem> children, int skipped, string? error = null, bool hasItems = false)
     {
         var contents = new StackPanel();
         contents.Children.Add(new TextBlock { Text = target.Path, Margin = new Thickness(6) });
@@ -193,7 +195,7 @@ public partial class MainWindow
         {
             contents.Children.Add(new TextBlock
             {
-                Text = error ?? "(Empty folder)",
+                Text = error ?? (hasItems ? "(No visible items)" : "(Empty folder)"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(6)
             });

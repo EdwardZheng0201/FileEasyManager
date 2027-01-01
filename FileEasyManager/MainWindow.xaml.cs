@@ -24,6 +24,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         detailsView = FileList.View as GridView;
+        UpdateVisibilityChecks();
         PinnedLocations.CollectionChanged += (_, _) => UpdateItemCount();
         ShowPage([]);
     }
@@ -378,6 +379,7 @@ public partial class MainWindow : Window
         var view = CollectionViewSource.GetDefaultView(FileList.ItemsSource);
         using (view.DeferRefresh())
         {
+            view.Filter = item => fileVisibility.Includes((FileItem)item);
             view.SortDescriptions.Clear();
             view.SortDescriptions.Add(new SortDescription(nameof(FileItem.IsFolder), ListSortDirection.Descending));
             view.SortDescriptions.Add(new SortDescription(sortProperty, sortDirection));

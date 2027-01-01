@@ -49,8 +49,9 @@ public partial class MainWindow
         {
             FileList.UnselectAll();
             FileList.ItemsSource = items;
-            EmptyLabel.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             ApplySort();
+            EmptyLabel.Text = items.Count == 0 ? "This folder is empty." : "No visible items.";
+            EmptyLabel.Visibility = FileList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (state != null) RestoreViewState(state, renamedPath);
         }
         finally
